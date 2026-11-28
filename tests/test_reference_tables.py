@@ -11,6 +11,7 @@ def set_data():
     base = make_full_base()
     # Units carrying different stats would add different seed columns.
     base["setData"][0]["champions"][1]["stats"] = {"hp": 1000.0, "armor": 40.0}
+    base["setData"][0]["champions"][0].update(unlockable=True, unlockCondition="Have 85 or more gold")
     items = {item["apiName"]: item for item in base["items"]}
     items["TFT_Item_GuinsoosRageblade"]["desc"] = "Attacks grant stacking Attack Speed."
     items["TFT_Augment_TestAugment"]["desc"] = "Gain 2 gold."
@@ -63,6 +64,16 @@ def test_unit_stats_are_one_json_value(set_data):
 
     assert by_name["TFT12_ZILEAN"]["stats"] == {"hp": 550.0, "mana": 70.0}
     assert by_name["TFT_TRAININGDUMMY"]["stats"] == {"hp": 1000.0, "armor": 40.0}
+
+
+def test_units_carry_unlock_conditions(set_data):
+    by_name = {r["api_name"]: r for r in rows(set_data, "units")}
+
+    assert (by_name["TFT12_ZILEAN"]["unlockable"], by_name["TFT12_ZILEAN"]["unlock_condition"]) == (
+        True, "Have 85 or more gold")
+    # CDragon data has no unlock fields.
+    assert (by_name["TFT_TRAININGDUMMY"]["unlockable"], by_name["TFT_TRAININGDUMMY"]["unlock_condition"]) == (
+        False, None)
 
 
 def test_json_columns_hold_parsed_values(set_data):

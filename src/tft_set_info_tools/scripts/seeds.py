@@ -86,6 +86,8 @@ def _generate_units(set_data: TFTSetData) -> list[dict]:
             "cost": unit.cost,
             "role": unit.role,
             "shop_unit": unit.shop_unit,
+            "unlockable": unit.unlockable,
+            "unlock_condition": unit.unlock_condition,
         }
         row.update({f"stats_{_camel_to_snake(k)}": v for k, v in unit.stats.items()})
         rows.append(row)

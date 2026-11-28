@@ -76,6 +76,8 @@ class Unit:
     role: str | None
     shop_unit: bool
     stats: dict
+    unlockable: bool = False
+    unlock_condition: str | None = None
 
 
 @dataclass(frozen=True)

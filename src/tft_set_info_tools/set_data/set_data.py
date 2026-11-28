@@ -357,6 +357,8 @@ class TFTSetData:
                     role=champ.get("role"),
                     shop_unit=shop_unit,
                     stats=champ["stats"],
+                    unlockable=bool(champ.get("unlockable", False)),
+                    unlock_condition=champ.get("unlockCondition"),
                 )
             )
         return units
