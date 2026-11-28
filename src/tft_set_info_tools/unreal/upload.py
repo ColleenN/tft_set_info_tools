@@ -21,6 +21,7 @@ from tft_set_info_tools.schema.cdragon import CDragonSchema
 from tft_set_info_tools.schema.vocab import SET_MECHANIC_ITEM_TAG, ItemType
 from tft_set_info_tools.unreal.assets import ExtractedFiles, load_assets, read_strings, scan_recipes
 from tft_set_info_tools.unreal.set_data import build_tft_data, enrich, latest_set, set_entry
+from tft_set_info_tools.unreal.unlocks import unlock_conditions
 from tft_set_info_tools.unreal.zen import ZenPackage
 
 logger = logging.getLogger(__name__)
@@ -133,13 +134,16 @@ def add_tag_codes(data: dict[str, Any], client_tags: dict[str, list[str]]) -> No
             item["tags"] = item["tags"] + [SET_MECHANIC_ITEM_TAG]
 
 
-def finish(data: dict[str, Any], shop: set[str], set_number: int, build: str) -> None:
+def finish(data: dict[str, Any], shop: set[str], unlocks: dict[str, str | None], set_number: int,
+           build: str) -> None:
     """The loader-facing fixes that don't depend on a previous upload."""
     for item in data["items"]:
         item["unique"] = bool(item["unique"])
     for s in [data["sets"][str(set_number)], set_entry(data, set_number)]:
         for champion in s["champions"]:
             champion["shopUnit"] = champion["apiName"] in shop
+            champion["unlockable"] = champion["apiName"] in unlocks
+            champion["unlockCondition"] = unlocks.get(champion["apiName"])
     for trait in set_entry(data, set_number)["traits"]:
         trait["effects"] = trait_styles(trait["effects"])
     data["build"] = build
@@ -184,7 +188,8 @@ def convert(roots: list[str | os.PathLike[str]], build: str, output: str | os.Pa
     if (previous is None) != (previous_raw is None):
         raise ValueError("--previous and --previous-raw go together")
     files = ExtractedFiles(*roots)
-    assets = load_assets(files, read_strings(files, locale))
+    strings = read_strings(files, locale)
+    assets = load_assets(files, strings)
     if set_number is None:
         set_number = latest_set(assets)
         if set_number is None:
@@ -202,7 +207,11 @@ def convert(roots: list[str | os.PathLike[str]], build: str, output: str | os.Pa
         logger.warning("no previous upload given: item tags stay as the client's, and items split by asset kind")
     add_tag_codes(data, client_tags)
     shop = shop_units(files, set_number)
-    finish(data, shop, set_number, build)
+    unlocks = unlock_conditions(files, assets, strings, set_number)
+    missing = sorted(name for name, condition in unlocks.items() if condition is None)
+    if missing:
+        logger.warning("locked champions with no unlock condition text: %s", ", ".join(missing))
+    finish(data, shop, unlocks, set_number, build)
     upload = write_upload(data, output, build, set_number, locale)
     return {"file": upload.capture.name, "metadata": upload.metadata.name, **upload.fields,
-            "set": set_number, "shop_units": len(shop), **{f"enriched_{k}": v for k, v in counts.items()}}
+            "set": set_number, "shop_units": len(shop), "unlockable_units": len(unlocks), **{f"enriched_{k}": v for k, v in counts.items()}}

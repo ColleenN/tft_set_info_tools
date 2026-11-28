@@ -1,6 +1,6 @@
 import pytest
 
-from tests.unreal_builders import build_zen
+from tests.unreal_builders import build_zen, curve_table
 from tests.unreal_client import SET, build_client, component_references, texts, write
 from tft_set_info_tools.unreal.assets import (
     ExtractedFiles,
@@ -166,6 +166,13 @@ def test_enrich(files, data):
     deathblade = next(i for i in data["items"] if i["apiName"] == "DA_Deathblade")
     assert deathblade["composition"] == ["DA_Component_BFSword", "DA_Component_BFSword"]
     assert data["sets"]["19"]["champions"][0]["stats"]["damage"] is None
+
+
+def test_enrich_leaves_unlock_quest_tables_out_of_abilities(files, data, tmp_path):
+    write(tmp_path, f"{SET}/Champions/Kalista/CT_Kalista19_Unlock.uasset", curve_table({"Streak": [(0, 4)]}))
+    enrich(ExtractedFiles(tmp_path), data, {}, 19)
+    kalista, = set_entry(data, 19)["champions"]
+    assert [v["name"] for v in kalista["ability"]["variables"]] == ["Damage"]
 
 
 def test_enrich_skips_tables_that_are_not_curves(files, data, tmp_path):
