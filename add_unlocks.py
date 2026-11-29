@@ -1,15 +1,22 @@
-"""Add Set 19 unlock info to a hand-uploaded capture: writes a new capture and metadata into OUT.
+"""Add Set 19 unlock info to the newest hand-uploaded capture and upload the result as a new capture.
 
-Usage: python3 add_unlocks.py CAPTURE.json.gz METADATA.json OUT
+Run in Cloud Shell: python3 add_unlocks.py [BUCKET]
+
+The new capture keeps the old one's object metadata, with captured-at,
+sha256, size-bytes and cdragon-status updated. The old capture is left in place.
 """
 
 import datetime
 import gzip
 import hashlib
 import json
+import re
+import subprocess
 import sys
-from pathlib import Path
 
+BUCKET = sys.argv[1] if len(sys.argv) > 1 else "tft_infra_metadata"
+FOLDER = f"gs://{BUCKET}/snapshots/cdragon/pbe-manual/"
+CAPTURE = re.compile(r"/(\d{8}T\d{6}Z)_([^/]+\.gz)$")
 SET = "19"
 UNLOCKS = {
     "DA_AkaliKDA19": "12 unique star levels of K/DA without True Damage Akali unlocked",
@@ -47,9 +54,33 @@ UNLOCKS = {
 }
 
 
-def main(capture, metadata, out):
-    data = json.loads(gzip.decompress(Path(capture).read_bytes()))
-    fields = json.loads(Path(metadata).read_text())
+def gcloud(*args, binary=False):
+    result = subprocess.run(["gcloud", "storage", *args], capture_output=True, check=False)
+    if result.returncode:
+        sys.exit(f"gcloud storage {' '.join(args)} failed:\n{result.stderr.decode()}")
+    return result.stdout if binary else result.stdout.decode()
+
+
+def newest_capture():
+    listing = subprocess.run(["gcloud", "storage", "ls", FOLDER], capture_output=True, text=True, check=False)
+    captures = sorted((m.group(1), url, m.group(2)) for url in listing.stdout.split()
+                      if (m := CAPTURE.search(url)))
+    if not captures:
+        parent = subprocess.run(["gcloud", "storage", "ls", FOLDER.rsplit("/", 2)[0] + "/"],
+                                capture_output=True, text=True, check=False)
+        sys.exit(f"no captures in {FOLDER}\n{listing.stderr}\nWhat's in the parent folder:\n"
+                 f"{parent.stdout}{parent.stderr}")
+    return captures[-1]
+
+
+def main():
+    stamp, url, file_name = newest_capture()
+    print(f"patching {url}")
+    described = json.loads(gcloud("objects", "describe", url, "--format=json"))
+    fields = dict(described.get("custom_fields") or described.get("metadata") or {})
+    body = gcloud("cat", url, binary=True)
+    data = json.loads(gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body)
+
     locked = {name.lower(): condition for name, condition in UNLOCKS.items()}
     entry = next(s for s in data["setData"] if str(s["number"]) == SET)
     found = set()
@@ -62,18 +93,25 @@ def main(capture, metadata, out):
                 found.add(name)
     missing = sorted(set(locked) - found)
     if missing:
-        sys.exit(f"not in the capture: {missing}")
+        sys.exit(f"not in the capture, nothing uploaded: {missing}")
+
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    stamp, captured_at = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    new_stamp, captured_at = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y-%m-%dT%H:%M:%SZ")
     raw = json.dumps(data, ensure_ascii=False).encode()
     fields.update({"captured-at": captured_at, "sha256": hashlib.sha256(raw).hexdigest(),
                    "size-bytes": str(len(raw)), "cdragon-status": f"{captured_at} done"})
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / f"{stamp}_en_us.json.gz").write_bytes(gzip.compress(raw, mtime=0))
-    (out / f"metadata_{stamp}.json").write_text(json.dumps(fields, indent=1), encoding="utf-8")
-    print(f"{stamp}: {len(found)} unlockable champions, sha256 {fields['sha256'][:8]}")
+    local = f"{new_stamp}_{file_name}"
+    with open(local, "wb") as f:
+        f.write(gzip.compress(raw, mtime=0))
+    with open("metadata.json", "w", encoding="utf-8") as f:
+        json.dump(fields, f)
+    metadata = ",".join(f"{k}={v}" for k, v in fields.items())
+    if any("," in str(v) for v in fields.values()):
+        sys.exit(f"a metadata value has a comma; upload {local} by hand with metadata.json")
+    gcloud("cp", local, FOLDER + local, f"--custom-metadata={metadata}")
+    print(f"uploaded {FOLDER}{local}: {len(found)} unlockable champions, sha256 {fields['sha256'][:8]}")
+    print(f"old capture still there: {url}")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main()
