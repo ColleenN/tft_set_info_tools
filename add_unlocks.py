@@ -57,25 +57,25 @@ UNLOCKS = {
 def gcloud(*args, binary=False):
     result = subprocess.run(["gcloud", "storage", *args], capture_output=True, check=False)
     if result.returncode:
-        sys.exit(f"gcloud storage {' '.join(args)} failed:\n{result.stderr.decode()}")
+        sys.exit(f"FAILED: gcloud storage {args[0]} {args[1] if len(args) > 1 else ''}")
     return result.stdout if binary else result.stdout.decode()
 
 
 def newest_capture():
-    listing = subprocess.run(["gcloud", "storage", "ls", FOLDER], capture_output=True, text=True, check=False)
-    captures = sorted((m.group(1), url, m.group(2)) for url in listing.stdout.split()
-                      if (m := CAPTURE.search(url)))
-    if not captures:
-        parent = subprocess.run(["gcloud", "storage", "ls", FOLDER.rsplit("/", 2)[0] + "/"],
-                                capture_output=True, text=True, check=False)
-        sys.exit(f"no captures in {FOLDER}\n{listing.stderr}\nWhat's in the parent folder:\n"
-                 f"{parent.stdout}{parent.stderr}")
-    return captures[-1]
+    """The newest capture in FOLDER, or else in any snapshots folder with "manual" in its name."""
+    for target, recursive in [(FOLDER, []), (f"gs://{BUCKET}/snapshots/", ["-r"])]:
+        listing = subprocess.run(["gcloud", "storage", "ls", *recursive, target],
+                                 capture_output=True, text=True, check=False)
+        captures = sorted((m.group(1), url, m.group(2)) for url in listing.stdout.split()
+                          if (m := CAPTURE.search(url)) and "manual" in url.rsplit("/", 2)[-2]
+                          and url.endswith(".json.gz"))
+        if captures:
+            return captures[-1]
+    sys.exit(f"FAILED: no hand-uploaded capture found in gs://{BUCKET}/snapshots/")
 
 
 def main():
     stamp, url, file_name = newest_capture()
-    print(f"patching {url}")
     described = json.loads(gcloud("objects", "describe", url, "--format=json"))
     fields = dict(described.get("custom_fields") or described.get("metadata") or {})
     body = gcloud("cat", url, binary=True)
@@ -93,7 +93,7 @@ def main():
                 found.add(name)
     missing = sorted(set(locked) - found)
     if missing:
-        sys.exit(f"not in the capture, nothing uploaded: {missing}")
+        sys.exit(f"FAILED: {len(missing)} locked champions aren't in {url}; nothing uploaded")
 
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     new_stamp, captured_at = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -107,10 +107,10 @@ def main():
         json.dump(fields, f)
     metadata = ",".join(f"{k}={v}" for k, v in fields.items())
     if any("," in str(v) for v in fields.values()):
-        sys.exit(f"a metadata value has a comma; upload {local} by hand with metadata.json")
-    gcloud("cp", local, FOLDER + local, f"--custom-metadata={metadata}")
-    print(f"uploaded {FOLDER}{local}: {len(found)} unlockable champions, sha256 {fields['sha256'][:8]}")
-    print(f"old capture still there: {url}")
+        sys.exit("FAILED: a metadata value has a comma; nothing uploaded")
+    folder = url.rsplit("/", 1)[0] + "/"
+    gcloud("cp", local, folder + local, f"--custom-metadata={metadata}")
+    print(f"DONE: {len(found)} unlockable champions in {folder}{local}")
 
 
 if __name__ == "__main__":
