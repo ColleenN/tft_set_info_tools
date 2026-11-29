@@ -110,6 +110,8 @@ def _units(set_data: TFTSetData) -> list[dict]:
             "role": unit.role,
             "shop_unit": unit.shop_unit,
             "stats": unit.stats,
+            "unlockable": unit.unlockable,
+            "unlock_condition": unit.unlock_condition,
         }
         for unit in set_data.get_normalized_units()
     ]
@@ -182,6 +184,8 @@ REFERENCE_TABLES: dict[str, ReferenceTable] = {
             "role": "STRING",
             "shop_unit": "BOOL",
             "stats": "JSON",
+            "unlockable": "BOOL",
+            "unlock_condition": "STRING",
         },
         _units,
     ),
