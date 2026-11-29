@@ -186,7 +186,7 @@ def read_curve_tables(files: ExtractedFiles, set_number: int) -> dict[str, dict[
     """{folder: {row: keys}} for the set's curve tables, merged per folder."""
     tables: dict[str, dict[str, Keys]] = collections.defaultdict(dict)
     for path in files.find(f"*/Set_{set_number}/Content/*/CT_*.uasset"):
-        if "UnlockCurve" in path:
+        if "_Unlock" in path.rsplit("/", 1)[1]:
             continue
         try:
             tables[path.rsplit("/", 1)[0]].update(read_curve_table(files.read(path)))

@@ -304,3 +304,12 @@ def curve_table(rows: dict[str, list[tuple[float, float]]]) -> bytes:
         body += b"".join(struct.pack("<ff", x, y) for x, y in keys)
         body += b"\0" * 6
     return build_zen(names, body=body + bytes.fromhex("c1832a9e"))
+
+
+def champions_table(names: list[str], locked: set[str]) -> bytes:
+    """A champions table package with a row per name, flagging the locked ones."""
+    body = b"\0" * 12 + struct.pack("<I", len(names))
+    for i, name in enumerate(names):
+        unlocks = 1 if name in locked else 0
+        body += b"\x80\x0d\x02" + b"\0" * 8 + struct.pack("<7I", i, 0, 0, 1, 1, 0, unlocks) + b"\0" * 4 * unlocks
+    return build_zen(names + ["DT_19_ChampionsTable"], body=body)

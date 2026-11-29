@@ -54,6 +54,7 @@ def test_writes_capture_and_metadata(client, tmp_path):
     }
     assert summary["set"] == 19
     assert summary["shop_units"] == 1
+    assert summary["unlockable_units"] == 1
     assert summary["enriched_recipes"] == 1
 
     data = json.loads(raw)
@@ -61,6 +62,7 @@ def test_writes_capture_and_metadata(client, tmp_path):
     s = data["setData"][0]
     assert [c["shopUnit"] for c in s["champions"]] == [True]
     assert [c["shopUnit"] for c in data["sets"]["19"]["champions"]] == [True]
+    assert [(c["unlockable"], c["unlockCondition"]) for c in s["champions"]] == [(True, "Hold 2 items")]
     assert s["champions"][0]["stats"]["damage"] == 50
     assert [e["style"] for e in s["traits"][0]["effects"]] == [1, 4]
     assert all(item["unique"] is False for item in data["items"])

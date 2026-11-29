@@ -16,6 +16,9 @@ from dataclasses import dataclass
 
 # A 32-digit hex key serialized as an FString: length 33, then the key and a null.
 KEY_PATTERN = re.compile(rb"\x21\x00\x00\x00([0-9A-F]{32})\x00")
+# Some text is keyed by a name instead (`DA_Alistar19_Unlock_Description`), in the empty namespace.
+NAMED_KEY_PATTERN = re.compile(
+    rb"(?:\x01\x00\x00\x00\x00|\x00\x00\x00\x00)([\x02-\x7f])\x00\x00\x00([A-Za-z][A-Za-z0-9_]*)\x00")
 MAX_NAMESPACE_LENGTH = 256
 
 
@@ -70,4 +73,16 @@ def find_text_references(data: bytes) -> list[TextReference]:
         if source is None:
             continue
         refs.append(TextReference(namespace, m.group(1).decode("ascii"), source))
+    return refs
+
+
+def find_named_text_references(data: bytes) -> list[TextReference]:
+    """Each localized text in `data` keyed by a name rather than a hex ID."""
+    refs = []
+    for m in NAMED_KEY_PATTERN.finditer(data):
+        if m.group(1)[0] != len(m.group(2)) + 1:
+            continue
+        source = _read_source(data, m.end())
+        if source:
+            refs.append(TextReference("", m.group(2).decode("ascii"), source))
     return refs
