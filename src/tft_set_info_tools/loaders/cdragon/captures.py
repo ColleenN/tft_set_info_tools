@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from tft_set_info_tools.loaders.captures import Capture, list_captures
 
@@ -92,9 +92,30 @@ def pair_team_planner(data: list[CDragonCapture], team_planner: list[CDragonCapt
     return pairs
 
 
-def list_capture_pairs(client, bucket: str, channel: str) -> list[CapturePair]:
-    """The channel's data captures, oldest first, each paired with its Team Planner capture."""
-    return pair_team_planner(
-        list_captures(client, bucket, DATA_PATH.format(channel=channel), CDragonCapture, channel=channel),
-        list_captures(client, bucket, TEAM_PLANNER_PATH.format(channel=channel), CDragonCapture, channel=channel),
-    )
+def parse_source(source: str) -> tuple[str, str | None]:
+    """Split a "folder[:channel]" source into its folder and channel override.
+
+    Without an override, each copy keeps the channel its metadata names.
+    """
+    folder, _, channel = source.partition(":")
+    folder, channel = folder.strip(), channel.strip()
+    if not folder:
+        raise ValueError(f"no snapshot folder in {source!r}")
+    return folder, channel or None
+
+
+def list_capture_pairs(client, bucket: str, source: str) -> list[CapturePair]:
+    """The source's data captures, oldest first, each paired with its Team Planner capture.
+
+    source is a snapshot folder, optionally followed by ":<channel>" to load
+    its captures under that channel instead of the one their metadata names.
+    """
+    folder, channel = parse_source(source)
+
+    def captures(path: str) -> list[CDragonCapture]:
+        found = list_captures(client, bucket, path.format(channel=folder), CDragonCapture, channel=folder)
+        if channel is None:
+            return found
+        return [replace(capture, channel=channel) for capture in found]
+
+    return pair_team_planner(captures(DATA_PATH), captures(TEAM_PLANNER_PATH))

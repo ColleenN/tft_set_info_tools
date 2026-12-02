@@ -194,3 +194,16 @@ def test_pairs_with_the_team_planner_capture():
     )
     _, bigquery = run(FakeStorage([data_blob("20261116T000000Z"), team_planner]))
     assert loads_by_table(bigquery)["loaded_captures"][0]["team_planner_object"] == team_planner.name
+
+
+def test_a_folder_loads_again_under_an_overriding_channel():
+    blob = data_blob("20261116T000000Z", channel="pbe-manual")
+    blob.metadata["channel"] = "pbe"
+
+    result, bigquery = run(
+        FakeStorage([blob]), recorded((blob.name, "pbe")), channels=("pbe-manual", "pbe-manual:live")
+    )
+
+    assert result.loaded == [blob.name]
+    assert {row["channel"] for row in loads_by_table(bigquery)["units"]} == {"live"}
+    assert [row["channel"] for row in loads_by_table(bigquery)["loaded_captures"]] == ["live"]

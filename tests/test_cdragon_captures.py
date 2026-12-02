@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from tests.fake_storage import FakeBlob, FakeClient
 from tft_set_info_tools.loaders.captures import list_captures
 from tft_set_info_tools.loaders.cdragon.captures import (
@@ -7,6 +9,7 @@ from tft_set_info_tools.loaders.cdragon.captures import (
     list_capture_pairs,
     match_build,
     pair_team_planner,
+    parse_source,
 )
 
 
@@ -87,6 +90,48 @@ def test_list_capture_pairs_reads_both_paths():
     assert isinstance(pair.data, CDragonCapture)
     assert pair.data.object_name.startswith("snapshots/cdragon/pbe/")
     assert pair.team_planner.object_name.startswith("snapshots/cdragon-teamplanner/pbe/")
+
+
+def test_a_channel_override_relabels_data_and_team_planner_captures():
+    client = FakeClient(
+        [
+            FakeBlob("snapshots/cdragon/pbe-manual/20261112T000000Z_en_us.json.gz", {"channel": "pbe"}),
+            FakeBlob(
+                "snapshots/cdragon-teamplanner/pbe-manual/20261111T000000Z_tftchampions-teamplanner.json.gz",
+                {"channel": "pbe"},
+            ),
+        ]
+    )
+
+    [pair] = list_capture_pairs(client, "bucket", "pbe-manual:live")
+
+    assert pair.data.object_name.startswith("snapshots/cdragon/pbe-manual/")
+    assert pair.data.channel == "live"
+    assert pair.team_planner.channel == "live"
+
+
+def test_without_an_override_the_metadata_channel_is_kept():
+    client = FakeClient([FakeBlob("snapshots/cdragon/pbe-manual/20261112T000000Z_en_us.json.gz", {"channel": "pbe"})])
+    [pair] = list_capture_pairs(client, "bucket", "pbe-manual")
+    assert pair.data.channel == "pbe"
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        ("pbe", ("pbe", None)),
+        ("pbe-manual:live", ("pbe-manual", "live")),
+        (" pbe-manual : live ", ("pbe-manual", "live")),
+        ("pbe:", ("pbe", None)),
+    ],
+)
+def test_parse_source(source, expected):
+    assert parse_source(source) == expected
+
+
+def test_a_source_needs_a_folder():
+    with pytest.raises(ValueError, match="no snapshot folder"):
+        parse_source(":live")
 
 
 def with_metadata(**metadata):
