@@ -51,6 +51,16 @@ def test_blank_channels_are_rejected():
         resolve_config("bucket", "tft_reference", 17, " , ")
 
 
+def test_channels_can_name_a_folder_and_channel():
+    config = resolve_config("bucket", "tft_reference", 17, "live,pbe-manual:live")
+    assert config.channels == ("live", "pbe-manual:live")
+
+
+def test_a_channel_without_a_folder_is_rejected():
+    with pytest.raises(ValueError, match="no snapshot folder"):
+        resolve_config("bucket", "tft_reference", 17, "live,:live")
+
+
 def test_cli_reads_settings_from_the_env_file(tmp_path, monkeypatch):
     env_file = tmp_path / "loader.env"
     env_file.write_text(

@@ -11,6 +11,8 @@ import argparse
 import os
 from dataclasses import dataclass
 
+from tft_set_info_tools.loaders.cdragon.captures import parse_source
+
 BUCKET_ENV_VAR = "TFT_LOADER_BUCKET"
 DATASET_ENV_VAR = "TFT_LOADER_DATASET"
 MIN_SET_ENV_VAR = "TFT_LOADER_MIN_SET"
@@ -41,7 +43,10 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--channels",
-        help=f"Comma-separated channels to load. Default: ${CHANNELS_ENV_VAR}, else {','.join(DEFAULT_CHANNELS)}.",
+        help=(
+            "Comma-separated snapshot folders to load, each optionally followed by :<channel> to load it "
+            f"under that channel (e.g. pbe-manual:live). Default: ${CHANNELS_ENV_VAR}, else {','.join(DEFAULT_CHANNELS)}."
+        ),
     )
 
 
@@ -72,6 +77,8 @@ def resolve_config(
     channel_list = tuple(c.strip() for c in channels.split(",") if c.strip()) if channels else DEFAULT_CHANNELS
     if not channel_list:
         raise ValueError("no channels given")
+    for source in channel_list:
+        parse_source(source)
     return LoadConfig(bucket, dataset, min_set, channel_list)
 
 
