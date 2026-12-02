@@ -147,14 +147,31 @@ def test_capture_cdragon_had_not_finished_is_skipped():
     assert tables["loaded_captures"][0]["outcome"] == "skipped"
 
 
+def recorded(*captures):
+    return FakeBigQuery(
+        {
+            "SELECT DISTINCT source_object, channel FROM `proj.ref.loaded_captures`": [
+                {"source_object": name, "channel": channel} for name, channel in captures
+            ]
+        }
+    )
+
+
 def test_already_recorded_captures_are_not_reloaded():
     blob = data_blob("20261116T000000Z")
-    bigquery = FakeBigQuery({"SELECT DISTINCT source_object FROM `proj.ref.loaded_captures`": [{"source_object": blob.name}]})
 
-    result, bigquery = run(FakeStorage([blob]), bigquery)
+    result, bigquery = run(FakeStorage([blob]), recorded((blob.name, "pbe")))
 
     assert result.loaded == []
     assert bigquery.loads == []
+
+
+def test_a_capture_recorded_on_another_channel_still_loads():
+    blob = data_blob("20261116T000000Z")
+
+    result, _ = run(FakeStorage([blob]), recorded((blob.name, "live")))
+
+    assert result.loaded == [blob.name]
 
 
 def test_a_failing_capture_is_left_unrecorded_and_the_rest_still_load():

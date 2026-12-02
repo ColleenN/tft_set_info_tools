@@ -91,14 +91,18 @@ def load_snapshots(
     writer = ReferenceWriter(bigquery_client, dataset)
     writer.ensure_tables()
     if partial := writer.remove_partial_loads():
-        logger.warning("removed rows from %d partly loaded capture(s): %s", len(partial), ", ".join(sorted(partial)))
-    recorded = writer.recorded_objects()
+        logger.warning(
+            "removed rows from %d partly loaded capture(s): %s",
+            len(partial),
+            ", ".join(f"{name} ({channel})" for name, channel in sorted(partial)),
+        )
+    recorded = writer.recorded_captures()
 
     result = RunResult()
     for channel in channels:
         for pair in list_capture_pairs(storage_client, bucket, channel):
             name = pair.data.object_name
-            if name in recorded:
+            if (name, pair.data.channel) in recorded:
                 continue
             try:
                 outcome = load_capture(writer, storage_client, pair, min_set)
