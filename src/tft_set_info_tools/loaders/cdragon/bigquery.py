@@ -4,10 +4,11 @@ Each reference table gets its generator's columns plus VERSION_COLUMNS, so
 every row says which capture, channel, build and set it came from. Tables are
 only appended to: a new capture adds a full copy of its sets' rows.
 
-A capture counts as loaded once it has a row in loaded_captures, which is
-written after all of its reference rows. A run that dies partway through a
-capture leaves rows with no loaded_captures entry; remove_partial_loads()
-deletes those before the capture is loaded again.
+A capture counts as loaded on a channel once it has a row for that channel
+in loaded_captures, which is written after all of its reference rows. The
+same object can be loaded under more than one channel. A run that dies
+partway through a capture leaves rows with no loaded_captures entry;
+remove_partial_loads() deletes those before the capture is loaded again.
 """
 
 from __future__ import annotations
@@ -57,28 +58,34 @@ class ReferenceWriter(TableWriter):
         for name in [*REFERENCE_TABLES, LOADED_CAPTURES_TABLE]:
             self.ensure_table(name, table_columns(name))
 
-    def recorded_objects(self) -> set[str]:
-        """Source objects already loaded or skipped."""
+    def recorded_captures(self) -> set[tuple[str, str]]:
+        """(source object, channel) pairs already loaded or skipped."""
         rows = self.query(
-            f"SELECT DISTINCT source_object FROM `{self.table_id(LOADED_CAPTURES_TABLE)}`"
+            f"SELECT DISTINCT source_object, channel FROM `{self.table_id(LOADED_CAPTURES_TABLE)}`"
         )
-        return {row["source_object"] for row in rows}
+        return {(row["source_object"], row["channel"]) for row in rows}
 
-    def remove_partial_loads(self) -> set[str]:
-        """Delete rows from captures that never reached loaded_captures; returns their objects."""
-        recorded = f"SELECT source_object FROM `{self.table_id(LOADED_CAPTURES_TABLE)}`"
+    def remove_partial_loads(self) -> set[tuple[str, str]]:
+        """Delete rows from captures that never reached loaded_captures on their channel.
+
+        Returns the (source object, channel) pairs removed.
+        """
+        loaded = self.table_id(LOADED_CAPTURES_TABLE)
+
+        def unrecorded(alias: str) -> str:
+            return (
+                f"NOT EXISTS (SELECT 1 FROM `{loaded}` l "
+                f"WHERE l.source_object = {alias}.source_object AND l.channel = {alias}.channel)"
+            )
+
         union = " UNION ALL ".join(
-            f"SELECT DISTINCT source_object FROM `{self.table_id(name)}`" for name in REFERENCE_TABLES
+            f"SELECT DISTINCT source_object, channel FROM `{self.table_id(name)}`" for name in REFERENCE_TABLES
         )
-        rows = self.query(
-            f"SELECT DISTINCT source_object FROM ({union}) WHERE source_object NOT IN ({recorded})"
-        )
-        partial = {row["source_object"] for row in rows}
+        rows = self.query(f"SELECT DISTINCT source_object, channel FROM ({union}) r WHERE {unrecorded('r')}")
+        partial = {(row["source_object"], row["channel"]) for row in rows}
         if partial:
             for name in REFERENCE_TABLES:
-                self.query(
-                    f"DELETE FROM `{self.table_id(name)}` WHERE source_object NOT IN ({recorded})"
-                )
+                self.query(f"DELETE FROM `{self.table_id(name)}` t WHERE {unrecorded('t')}")
         return partial
 
     def append(self, name: str, rows: list[dict]) -> None:

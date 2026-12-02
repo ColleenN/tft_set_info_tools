@@ -71,9 +71,17 @@ def test_ensure_tables_creates_every_table_with_its_schema():
     assert units["captured_at"] == "TIMESTAMP"
 
 
-def test_recorded_objects():
-    client = FakeClient({"FROM `proj.ref.loaded_captures`": [{"source_object": "a"}, {"source_object": "b"}]})
-    assert ReferenceWriter(client, "ref").recorded_objects() == {"a", "b"}
+def test_recorded_captures_are_keyed_by_object_and_channel():
+    client = FakeClient(
+        {
+            "FROM `proj.ref.loaded_captures`": [
+                {"source_object": "a", "channel": "pbe"},
+                {"source_object": "a", "channel": "live"},
+                {"source_object": "b", "channel": "pbe"},
+            ]
+        }
+    )
+    assert ReferenceWriter(client, "ref").recorded_captures() == {("a", "pbe"), ("a", "live"), ("b", "pbe")}
 
 
 def test_remove_partial_loads_deletes_only_when_some_exist():
@@ -81,11 +89,15 @@ def test_remove_partial_loads_deletes_only_when_some_exist():
     assert ReferenceWriter(client, "ref").remove_partial_loads() == set()
     assert len(client.queries) == 1
 
-    client = FakeClient({"UNION ALL": [{"source_object": "half-loaded"}]})
-    assert ReferenceWriter(client, "ref").remove_partial_loads() == {"half-loaded"}
+    client = FakeClient({"UNION ALL": [{"source_object": "half-loaded", "channel": "live"}]})
+    assert ReferenceWriter(client, "ref").remove_partial_loads() == {("half-loaded", "live")}
     deletes = [q for q in client.queries if q.startswith("DELETE")]
     assert len(deletes) == len(REFERENCE_TABLES)
-    assert all("NOT IN (SELECT source_object FROM `proj.ref.loaded_captures`)" in q for q in deletes)
+    assert all(
+        "NOT EXISTS (SELECT 1 FROM `proj.ref.loaded_captures` l "
+        "WHERE l.source_object = t.source_object AND l.channel = t.channel)" in q
+        for q in deletes
+    )
 
 
 def test_append_loads_json_rows():
