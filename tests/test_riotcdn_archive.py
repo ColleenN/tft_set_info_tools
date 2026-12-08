@@ -6,7 +6,10 @@ import time_machine
 
 from tests.riotcdn_builders import CDN, FakeCdn, FileSpec, build_manifest
 from tests.unreal_builders import KEY, PakSpec, build_iostore, build_locres, build_pak
-from tft_set_info_tools.riotcdn.archive import archive, default_selections, latest_release, parse_release
+from tests.unreal_client import build_client
+from tft_set_info_tools.riotcdn.archive import (
+    CaptureDestination, archive, default_selections, latest_release, parse_release,
+)
 from tft_set_info_tools.scripts.cli import main
 from tft_set_info_tools.scripts.unreal import AES_KEY_ENV_VAR
 from tft_set_info_tools.unreal import PakFile, select_entries
@@ -43,13 +46,15 @@ class FakeBlob:
     def __init__(self, bucket, name):
         self.bucket = bucket
         self.name = name
+        self.metadata = None
 
     def exists(self):
         return self.name in self.bucket.objects
 
-    def upload_from_filename(self, path):
+    def upload_from_filename(self, path, content_type=None):
         with open(path, "rb") as f:
             self.bucket.store(self.name, f.read())
+        self.bucket.metadata[self.name] = self.metadata
 
     def upload_from_string(self, data, content_type=None):
         self.bucket.store(self.name, data.encode() if isinstance(data, str) else data)
@@ -59,6 +64,7 @@ class FakeBucket:
     def __init__(self):
         self.objects = {}
         self.order = []
+        self.metadata = {}
 
     def store(self, name, data):
         self.objects[name] = data
@@ -89,8 +95,7 @@ def client_paks(tmp_path):
     return disk
 
 
-@pytest.fixture
-def http(client_paks):
+def serve(client_paks):
     built = build_manifest([FileSpec(f"{PAKS}/{p.name}", [p.read_bytes()[i:i + 300]
                                                            for i in range(0, p.stat().st_size, 300)])
                             for p in sorted(client_paks.iterdir())])
@@ -109,6 +114,29 @@ def http(client_paks):
     client = httpx.Client(transport=httpx.MockTransport(handler))
     client.state = state
     return client
+
+
+@pytest.fixture
+def http(client_paks):
+    return serve(client_paks)
+
+
+@pytest.fixture
+def convertible_http(tmp_path):
+    """A CDN serving the converter tests' client, packed into the client's containers."""
+    files = tmp_path / "files"
+    build_client(files)
+    paths = {p.relative_to(files).as_posix(): p.read_bytes() for p in files.rglob("*") if p.is_file()}
+    locres = {k: v for k, v in paths.items() if k.endswith(".locres")}
+    disk = tmp_path / "convertible"
+    disk.mkdir()
+    build_iostore(disk / "pakchunk1-WindowsClient.utoc", [(k, v) for k, v in paths.items() if k not in locres],
+                  key=KEY, block_size=256)
+    build_pak(disk / "pakchunk0-WindowsClient.pak",
+              [PakSpec(k, v) for k, v in locres.items() if "/Game/" in k], key=KEY)
+    build_pak(disk / "pakchunk1-WindowsClient.pak",
+              [PakSpec(k, v) for k, v in locres.items() if "/Game_locchunk1/" in k], key=KEY)
+    return serve(disk)
 
 
 def test_parse_release_reads_the_build_and_set():
@@ -217,3 +245,38 @@ def test_cli_extract_excludes(client_paks, capsys, monkeypatch):
                  str(client_paks / "pakchunk1-WindowsClient.utoc")]) == 0
     listed = [line.split()[-1] for line in capsys.readouterr().out.splitlines()]
     assert listed == [f"{PLUGINS}/Set_19/Content/Audio/A_Music.uasset", f"{PLUGINS}/Set_19/Content/Champions/Ahri.uasset"]
+
+
+@time_machine.travel(NOW, tick=False)
+def test_archive_converts_the_build_into_a_capture_for_the_loader(convertible_http):
+    import gzip
+
+    storage = FakeStorage()
+    result = archive(storage, "builds", ["live-NA1"], KEY, http_client=convertible_http,
+                     capture=CaptureDestination("metadata", "snapshots/cdragon/client"))
+    assert result.archived == ["live/19.1/6086653"]
+    captures = storage.buckets["metadata"]
+    name, = captures.objects
+    assert name == "snapshots/cdragon/client/20261208T070000Z_en_us.json.gz"
+    assert captures.metadata[name] | {"sha256": None, "size-bytes": None} == {
+        "mirror-target": "client-extract",
+        "source-url": f"{CDN}/releases/8A6FDD6373DF104C.manifest",
+        "captured-at": "2026-12-08T07:00:00Z",
+        "sha256": None,
+        "size-bytes": None,
+        "channel": "live",
+        "cdragon-version": "19.1.6086653+rls-19.1.0.6086653",
+        "cdragon-status": "2026-12-08T07:00:00Z done",
+    }
+    data = json.loads(gzip.decompress(captures.objects[name]))
+    assert data["build"] == "rls-19.1.0.6086653"
+    assert {i["apiName"]: i["tags"] for i in data["items"]}["DA_Deathblade"] == ["{7ea41d13}"]
+    record = json.loads(storage.buckets["builds"].objects["live/19.1/6086653/release.json"])
+    assert record["capture"] == f"gs://metadata/{name}"
+
+
+def test_archive_without_a_capture_destination_converts_nothing(http):
+    storage = FakeStorage()
+    archive(storage, "builds", ["live-NA1"], KEY, http_client=http)
+    assert set(storage.buckets) == {"builds"}
+    assert json.loads(storage.buckets["builds"].objects["live/19.1/6086653/release.json"])["capture"] is None

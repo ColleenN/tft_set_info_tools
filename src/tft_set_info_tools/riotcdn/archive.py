@@ -2,7 +2,8 @@
 
 A build is archived under ``<channel>/<patch>/<revision>/`` with a
 ``release.json`` written last, so a build whose release.json exists is
-complete and gets skipped.
+complete and gets skipped. Given a capture destination, the extract is also
+converted to a CDragon-shaped capture there, for the reference table loader.
 """
 
 from __future__ import annotations
@@ -169,6 +170,33 @@ def upload_tree(bucket, folder: str, prefix: str, workers: int = 16) -> int:
     return len(paths)
 
 
+@dataclass(frozen=True)
+class CaptureDestination:
+    """Where converted captures go: a snapshot folder the CDragon loader reads."""
+
+    bucket: str
+    folder: str
+
+
+def upload_capture(release: Release, folder: str, storage_client, destination: CaptureDestination,
+                   set_number: int) -> str:
+    """Convert the extract in folder and upload the capture, with its metadata on the object; returns its name."""
+    from tft_set_info_tools.unreal.upload import convert
+
+    if not release.stream:
+        raise ValueError(f"{release.version_set}'s release has no Stream, so its build can't be named")
+    with tempfile.TemporaryDirectory() as output:
+        summary = convert([folder], f"{release.stream}.{release.revision}", output, set_number=set_number,
+                          channel=release.channel, source=release.manifest_url)
+        name = f"{destination.folder.rstrip('/')}/{summary['file']}"
+        metadata = {k: summary[k] for k in ("mirror-target", "source-url", "captured-at", "sha256", "size-bytes",
+                                            "channel", "cdragon-version", "cdragon-status")}
+        blob = storage_client.bucket(destination.bucket).blob(name)
+        blob.metadata = metadata
+        blob.upload_from_filename(os.path.join(output, summary["file"]), content_type="application/gzip")
+    return name
+
+
 @dataclass
 class ArchiveResult:
     archived: list[str] = field(default_factory=list)
@@ -177,8 +205,12 @@ class ArchiveResult:
 
 def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_key: bytes | None,
             http_client=None, set_number: int | None = None, force: bool = False,
-            work_dir: str | None = None) -> ArchiveResult:
-    """Archive the build published to each version set, once per revision."""
+            work_dir: str | None = None, capture: CaptureDestination | None = None) -> ArchiveResult:
+    """Archive the build published to each version set, once per revision.
+
+    With a capture destination, each archived build is also converted and its
+    capture uploaded there, before release.json marks the build done.
+    """
     if http_client is None:
         import httpx
 
@@ -204,6 +236,7 @@ def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_k
         with tempfile.TemporaryDirectory(dir=work_dir) as folder:
             counts = extract_release(release, fetcher, aes_key, folder, default_selections(number))
             uploaded = upload_tree(bucket, folder, release.prefix)
+            capture_name = upload_capture(release, folder, storage_client, capture, number) if capture else None
         record = {
             **asdict(release),
             "set_number": number,
@@ -211,6 +244,7 @@ def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_k
             "files": counts,
             "uploaded_files": uploaded,
             "requests": fetcher.requests,
+            "capture": f"gs://{capture.bucket}/{capture_name}" if capture else None,
         }
         marker.upload_from_string(json.dumps(record, indent=1), content_type="application/json")
         logger.info("archived %d files to gs://%s/%s", uploaded, bucket_name, release.prefix)
