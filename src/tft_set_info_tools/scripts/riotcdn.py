@@ -12,6 +12,9 @@ logger = logging.getLogger(__name__)
 BUCKET_ENV_VAR = "TFT_ARCHIVE_BUCKET"
 VERSION_SETS_ENV_VAR = "TFT_ARCHIVE_VERSION_SETS"
 WORK_DIR_ENV_VAR = "TFT_ARCHIVE_WORK_DIR"
+CAPTURE_BUCKET_ENV_VAR = "TFT_ARCHIVE_CAPTURE_BUCKET"
+CAPTURE_FOLDER_ENV_VAR = "TFT_ARCHIVE_CAPTURE_FOLDER"
+DEFAULT_CAPTURE_FOLDER = "snapshots/cdragon/client"
 DEFAULT_VERSION_SETS = ["live-NA1"]
 
 
@@ -52,6 +55,15 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                          help="Set number for the plugin names. Default: from the release's build recipe.")
     archive.add_argument("--force", action="store_true", help="Archive again even if the build is already archived.")
     archive.add_argument("--work-dir", help=f"Where to extract before uploading. Default: ${WORK_DIR_ENV_VAR}, else /tmp.")
+    archive.add_argument(
+        "--capture-bucket",
+        help=f"Also convert each build and upload its capture to this bucket, for the reference table loader. "
+             f"Default: ${CAPTURE_BUCKET_ENV_VAR}; unset means no capture.",
+    )
+    archive.add_argument(
+        "--capture-folder",
+        help=f"Folder in the capture bucket. Default: ${CAPTURE_FOLDER_ENV_VAR}, else {DEFAULT_CAPTURE_FOLDER}.",
+    )
 
 
 def read_source(source: str) -> bytes:
@@ -102,7 +114,7 @@ def fetch_files(args: argparse.Namespace) -> None:
 
 
 def archive_build(args: argparse.Namespace) -> None:
-    from tft_set_info_tools.riotcdn.archive import archive
+    from tft_set_info_tools.riotcdn.archive import CaptureDestination, archive
     from tft_set_info_tools.scripts.unreal import AES_KEY_ENV_VAR
     from tft_set_info_tools.unreal.codecs import parse_aes_key
 
@@ -116,11 +128,18 @@ def archive_build(args: argparse.Namespace) -> None:
     if not key:
         raise ValueError(f"missing ${AES_KEY_ENV_VAR}: the client's containers are encrypted")
 
+    capture_bucket = args.capture_bucket or os.environ.get(CAPTURE_BUCKET_ENV_VAR)
+    capture = CaptureDestination(
+        capture_bucket,
+        args.capture_folder or os.environ.get(CAPTURE_FOLDER_ENV_VAR) or DEFAULT_CAPTURE_FOLDER,
+    ) if capture_bucket else None
+
     from google.cloud import storage
 
     with storage.Client() as client:
         result = archive(client, bucket, version_sets, parse_aes_key(key), set_number=args.set_number,
-                         force=args.force, work_dir=args.work_dir or os.environ.get(WORK_DIR_ENV_VAR))
+                         force=args.force, work_dir=args.work_dir or os.environ.get(WORK_DIR_ENV_VAR),
+                         capture=capture)
     print(json.dumps({"archived": result.archived, "skipped": result.skipped}))
 
 
