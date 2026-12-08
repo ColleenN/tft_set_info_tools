@@ -2,7 +2,9 @@
 
 A build is archived under ``<channel>/<patch>/<revision>/`` with a
 ``release.json`` written last, so a build whose release.json exists is
-complete and gets skipped. Given a capture destination, the extract is also
+complete and gets skipped. Every version set is checked, so a build is
+archived from whichever region it reaches first, and an ``archive.lock``
+object keeps overlapping runs from archiving the same build twice. Given a capture destination, the extract is also
 converted to a CDragon-shaped capture there, for the reference table loader.
 """
 
@@ -16,7 +18,8 @@ import tempfile
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 
 from tft_set_info_tools.riotcdn.manifest import parse_manifest
 from tft_set_info_tools.riotcdn.remote import BundleFetcher, ManifestOpener, cdn_from_manifest_url
@@ -27,6 +30,10 @@ SIEVE_URL = ("https://sieve.services.riotcdn.net/api/v1/products/{product}/versi
              "?q[artifact_type_id]=client&q[platform]=windows&q[published]=true")
 PRODUCT = "teamfighttactics"
 MARKER = "release.json"
+LOCK = "archive.lock"
+LOCK_TTL = timedelta(minutes=45)
+"""A lock older than this is from a run that died (the job times out at 30 minutes)."""
+RETRY_DELAYS = (2, 5, 10)
 STRINGS = "strings.en-US.json"
 
 PLUGINS = (
@@ -109,9 +116,17 @@ def parse_release(payload: dict, version_set: str) -> Release:
     )
 
 
-def latest_release(client, version_set: str, product: str = PRODUCT) -> Release:
-    """The build Patchsieve says is published to a version set, e.g. live-NA1."""
-    response = client.get(SIEVE_URL.format(product=product, version_set=version_set))
+def latest_release(client, version_set: str, product: str = PRODUCT, sleep=time.sleep) -> Release:
+    """The build Patchsieve says is published to a version set, e.g. live-NA1.
+
+    Patchsieve rate-limits bursts, so 429s and 5xx responses are retried.
+    """
+    url = SIEVE_URL.format(product=product, version_set=version_set)
+    for delay in (*RETRY_DELAYS, None):
+        response = client.get(url)
+        if delay is None or (response.status_code != 429 and response.status_code < 500):
+            break
+        sleep(delay)
     response.raise_for_status()
     return parse_release(response.json(), version_set)
 
@@ -201,15 +216,86 @@ def upload_capture(release: Release, folder: str, storage_client, destination: C
 class ArchiveResult:
     archived: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    in_progress: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+class ArchiveError(Exception):
+    """Some version sets or builds failed; the rest were archived."""
+
+
+def _precondition_failed(exc: Exception) -> bool:
+    return getattr(exc, "code", None) == 412
+
+
+def take_lock(bucket, prefix: str, holder: str) -> bool:
+    """Create the build's lock object if it doesn't exist; False if another run holds it.
+
+    A lock older than LOCK_TTL is taken over.
+    """
+    blob = bucket.blob(f"{prefix}/{LOCK}")
+    for _ in range(2):
+        try:
+            blob.upload_from_string(holder, if_generation_match=0)
+            return True
+        except Exception as exc:
+            if not _precondition_failed(exc):
+                raise
+        held = bucket.get_blob(f"{prefix}/{LOCK}")
+        if held is None:
+            continue
+        if datetime.now(timezone.utc) - held.time_created < LOCK_TTL:
+            return False
+        logger.warning("taking over %s/%s from a run that didn't finish", prefix, LOCK)
+        try:
+            held.delete(if_generation_match=held.generation)
+        except Exception as exc:
+            if not _precondition_failed(exc):
+                raise
+    return False
+
+
+def release_lock(bucket, prefix: str) -> None:
+    blob = bucket.get_blob(f"{prefix}/{LOCK}")
+    if blob is not None:
+        blob.delete()
+
+
+def archive_release(release: Release, version_sets: list[str], bucket, storage_client, aes_key: bytes | None,
+                    http_client, set_number: int, work_dir: str | None,
+                    capture: CaptureDestination | None) -> None:
+    logger.info("archiving %s (%s, set %d) from %s", release.revision, version_sets[0], set_number, release.id)
+    fetcher = BundleFetcher(cdn_from_manifest_url(release.manifest_url), client=http_client)
+    with tempfile.TemporaryDirectory(dir=work_dir) as folder:
+        counts = extract_release(release, fetcher, aes_key, folder, default_selections(set_number))
+        uploaded = upload_tree(bucket, folder, release.prefix)
+        capture_name = upload_capture(release, folder, storage_client, capture, set_number) if capture else None
+    record = {
+        **asdict(release),
+        "set_number": set_number,
+        "version_sets": version_sets,
+        "archived_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "files": counts,
+        "uploaded_files": uploaded,
+        "requests": fetcher.requests,
+        "capture": f"gs://{capture.bucket}/{capture_name}" if capture else None,
+    }
+    bucket.blob(f"{release.prefix}/{MARKER}").upload_from_string(json.dumps(record, indent=1),
+                                                               content_type="application/json")
+    logger.info("archived %d files to gs://%s/%s", uploaded, bucket.name, release.prefix)
 
 
 def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_key: bytes | None,
             http_client=None, set_number: int | None = None, force: bool = False,
-            work_dir: str | None = None, capture: CaptureDestination | None = None) -> ArchiveResult:
-    """Archive the build published to each version set, once per revision.
+            work_dir: str | None = None, capture: CaptureDestination | None = None,
+            sleep=time.sleep) -> ArchiveResult:
+    """Archive every build published to any of the version sets, once per revision.
 
+    Each revision is archived from the first version set it's published to.
     With a capture destination, each archived build is also converted and its
-    capture uploaded there, before release.json marks the build done.
+    capture uploaded there, before release.json marks the build done. A
+    version set or build that fails doesn't stop the others; ArchiveError
+    reports them at the end.
     """
     if http_client is None:
         import httpx
@@ -217,36 +303,40 @@ def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_k
         http_client = httpx.Client(timeout=120, follow_redirects=True)
     bucket = storage_client.bucket(bucket_name)
     result = ArchiveResult()
-    seen = set()
+
+    releases: dict[str, tuple[Release, list[str]]] = {}
     for version_set in version_sets:
-        release = latest_release(http_client, version_set)
-        if release.revision in seen:
+        try:
+            release = latest_release(http_client, version_set, sleep=sleep)
+        except Exception as exc:
+            logger.error("couldn't read %s from Patchsieve: %s", version_set, exc)
+            result.errors.append(f"{version_set}: {exc}")
             continue
-        seen.add(release.revision)
-        marker = bucket.blob(f"{release.prefix}/{MARKER}")
-        if marker.exists() and not force:
-            logger.info("%s (%s) is already archived at %s", release.revision, version_set, release.prefix)
+        releases.setdefault(release.revision, (release, []))[1].append(version_set)
+
+    holder = f"{os.environ.get('CLOUD_RUN_EXECUTION', 'local')} {datetime.now(timezone.utc).isoformat()}"
+    for release, seen_in in releases.values():
+        if bucket.blob(f"{release.prefix}/{MARKER}").exists() and not force:
+            logger.info("%s (%s) is already archived at %s", release.revision, ", ".join(seen_in), release.prefix)
             result.skipped.append(release.prefix)
             continue
         number = set_number or release.set_number
         if number is None:
-            raise ValueError(f"{version_set}'s release doesn't name its set; pass --set")
-        logger.info("archiving %s (%s, set %d) from %s", release.revision, version_set, number, release.id)
-        fetcher = BundleFetcher(cdn_from_manifest_url(release.manifest_url), client=http_client)
-        with tempfile.TemporaryDirectory(dir=work_dir) as folder:
-            counts = extract_release(release, fetcher, aes_key, folder, default_selections(number))
-            uploaded = upload_tree(bucket, folder, release.prefix)
-            capture_name = upload_capture(release, folder, storage_client, capture, number) if capture else None
-        record = {
-            **asdict(release),
-            "set_number": number,
-            "archived_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "files": counts,
-            "uploaded_files": uploaded,
-            "requests": fetcher.requests,
-            "capture": f"gs://{capture.bucket}/{capture_name}" if capture else None,
-        }
-        marker.upload_from_string(json.dumps(record, indent=1), content_type="application/json")
-        logger.info("archived %d files to gs://%s/%s", uploaded, bucket_name, release.prefix)
-        result.archived.append(release.prefix)
+            result.errors.append(f"{release.revision}: {seen_in[0]}'s release doesn't name its set; pass --set")
+            continue
+        if not take_lock(bucket, release.prefix, holder):
+            logger.info("another run is archiving %s", release.prefix)
+            result.in_progress.append(release.prefix)
+            continue
+        try:
+            archive_release(release, seen_in, bucket, storage_client, aes_key, http_client, number, work_dir,
+                            capture)
+            result.archived.append(release.prefix)
+        except Exception as exc:
+            logger.exception("archiving %s failed", release.prefix)
+            result.errors.append(f"{release.revision}: {exc}")
+        finally:
+            release_lock(bucket, release.prefix)
+    if result.errors:
+        raise ArchiveError("; ".join(result.errors))
     return result

@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -8,7 +9,7 @@ from tests.riotcdn_builders import CDN, FakeCdn, FileSpec, build_manifest
 from tests.unreal_builders import KEY, PakSpec, build_iostore, build_locres, build_pak
 from tests.unreal_client import build_client
 from tft_set_info_tools.riotcdn.archive import (
-    CaptureDestination, archive, default_selections, latest_release, parse_release,
+    ArchiveError, CaptureDestination, archive, default_selections, latest_release, parse_release,
 )
 from tft_set_info_tools.scripts.cli import main
 from tft_set_info_tools.scripts.unreal import AES_KEY_ENV_VAR
@@ -42,11 +43,23 @@ def release_payload(revision="6086653", release_id="8A6FDD6373DF104C", recipe="S
     }]}
 
 
+class PreconditionFailed(Exception):
+    code = 412
+
+
 class FakeBlob:
     def __init__(self, bucket, name):
         self.bucket = bucket
         self.name = name
         self.metadata = None
+
+    @property
+    def generation(self):
+        return self.bucket.generations.get(self.name)
+
+    @property
+    def time_created(self):
+        return self.bucket.created.get(self.name)
 
     def exists(self):
         return self.name in self.bucket.objects
@@ -56,22 +69,41 @@ class FakeBlob:
             self.bucket.store(self.name, f.read())
         self.bucket.metadata[self.name] = self.metadata
 
-    def upload_from_string(self, data, content_type=None):
+    def upload_from_string(self, data, content_type=None, if_generation_match=None):
+        if if_generation_match is not None and (self.generation or 0) != if_generation_match:
+            raise PreconditionFailed(self.name)
         self.bucket.store(self.name, data.encode() if isinstance(data, str) else data)
+
+    def delete(self, if_generation_match=None):
+        if if_generation_match is not None and self.generation != if_generation_match:
+            raise PreconditionFailed(self.name)
+        del self.bucket.objects[self.name]
+        del self.bucket.generations[self.name]
 
 
 class FakeBucket:
+    name = "builds"
+
     def __init__(self):
         self.objects = {}
         self.order = []
         self.metadata = {}
+        self.generations = {}
+        self.created = {}
+        self.next_generation = 1
 
     def store(self, name, data):
         self.objects[name] = data
         self.order.append(name)
+        self.generations[name] = self.next_generation
+        self.created[name] = datetime.now(timezone.utc)
+        self.next_generation += 1
 
     def blob(self, name):
         return FakeBlob(self, name)
+
+    def get_blob(self, name):
+        return FakeBlob(self, name) if name in self.objects else None
 
 
 class FakeStorage:
@@ -100,12 +132,18 @@ def serve(client_paks):
                                                            for i in range(0, p.stat().st_size, 300)])
                             for p in sorted(client_paks.iterdir())])
     cdn = FakeCdn(built.bundles)
-    state = {"payloads": {"live-NA1": release_payload(), "live-KR": release_payload()}, "sieve": []}
+    state = {"payloads": {"live-NA1": release_payload(), "live-KR": release_payload()}, "sieve": [],
+             "sieve_failures": {}}
 
     def handler(request):
         if request.url.host == "sieve.services.riotcdn.net":
             state["sieve"].append(request.url)
             version_set = request.url.path.rsplit("/", 1)[-1]
+            if state["sieve_failures"].get(version_set):
+                state["sieve_failures"][version_set] -= 1
+                return httpx.Response(429)
+            if version_set not in state["payloads"]:
+                return httpx.Response(404)
             return httpx.Response(200, json=state["payloads"][version_set])
         if request.url.path.endswith(".manifest"):
             return httpx.Response(200, content=built.data)
@@ -224,7 +262,7 @@ def test_a_revision_on_several_version_sets_is_archived_once(http):
 
 def test_a_release_without_a_set_needs_one_passed(http):
     http.state["payloads"]["live-NA1"] = release_payload(recipe=None)
-    with pytest.raises(ValueError, match="pass --set"):
+    with pytest.raises(ArchiveError, match="pass --set"):
         archive(FakeStorage(), "builds", ["live-NA1"], KEY, http_client=http)
     assert archive(FakeStorage(), "builds", ["live-NA1"], KEY, http_client=http, set_number=19).archived
 
@@ -280,3 +318,55 @@ def test_archive_without_a_capture_destination_converts_nothing(http):
     archive(storage, "builds", ["live-NA1"], KEY, http_client=http)
     assert set(storage.buckets) == {"builds"}
     assert json.loads(storage.buckets["builds"].objects["live/19.1/6086653/release.json"])["capture"] is None
+
+
+NO_SLEEP = {"sleep": lambda seconds: None}
+
+
+def test_a_build_seen_only_in_a_lagging_region_is_archived_too(http):
+    http.state["payloads"]["live-VN2"] = release_payload(revision="6072346", release_id="1111111111111111")
+    storage = FakeStorage()
+    result = archive(storage, "builds", ["live-NA1", "live-KR", "live-VN2"], KEY, http_client=http, **NO_SLEEP)
+    assert result.archived == ["live/19.1/6086653", "live/19.1/6072346"]
+    records = {p: json.loads(storage.buckets["builds"].objects[f"{p}/release.json"]) for p in result.archived}
+    assert records["live/19.1/6086653"]["version_sets"] == ["live-NA1", "live-KR"]
+    assert records["live/19.1/6072346"]["version_sets"] == ["live-VN2"]
+    assert records["live/19.1/6072346"]["manifest_url"].endswith("/1111111111111111.manifest")
+
+
+def test_patchsieve_rate_limits_are_retried(http):
+    http.state["sieve_failures"]["live-NA1"] = 2
+    waits = []
+    assert archive(FakeStorage(), "builds", ["live-NA1"], KEY, http_client=http, sleep=waits.append).archived
+    assert waits == [2, 5]
+
+
+def test_a_failing_version_set_doesnt_stop_the_others(http):
+    storage = FakeStorage()
+    with pytest.raises(ArchiveError, match="live-XX"):
+        archive(storage, "builds", ["live-XX", "live-NA1"], KEY, http_client=http, **NO_SLEEP)
+    assert "live/19.1/6086653/release.json" in storage.buckets["builds"].objects
+
+
+def test_a_build_locked_by_another_run_is_left_to_it(http):
+    storage = FakeStorage()
+    storage.bucket("builds").store("live/19.1/6086653/archive.lock", b"other run")
+    result = archive(storage, "builds", ["live-NA1"], KEY, http_client=http, **NO_SLEEP)
+    assert result.in_progress == ["live/19.1/6086653"]
+    assert "live/19.1/6086653/release.json" not in storage.buckets["builds"].objects
+
+
+def test_a_stale_lock_is_taken_over_and_released(http):
+    storage = FakeStorage()
+    bucket = storage.bucket("builds")
+    bucket.store("live/19.1/6086653/archive.lock", b"dead run")
+    bucket.created["live/19.1/6086653/archive.lock"] -= timedelta(hours=1)
+    assert archive(storage, "builds", ["live-NA1"], KEY, http_client=http, **NO_SLEEP).archived
+    assert "live/19.1/6086653/archive.lock" not in bucket.objects
+
+
+def test_a_failed_build_releases_its_lock_for_the_next_run(http):
+    storage = FakeStorage()
+    with pytest.raises(ArchiveError, match="6086653"):
+        archive(storage, "builds", ["live-NA1"], b"\0" * 32, http_client=http, **NO_SLEEP)
+    assert not any(name.endswith("archive.lock") for name in storage.buckets["builds"].objects)
