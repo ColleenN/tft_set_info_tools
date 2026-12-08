@@ -3,6 +3,9 @@
 A manifest is a header followed by a zstd-compressed FlatBuffers body. The body
 lists bundles (files on the CDN holding compressed chunks back to back),
 directories, and files, each file being an ordered list of chunk IDs.
+
+A file's size is taken from its chunks rather than its own size field, since
+client files (pakchunk1's .ucas) run past 4 GiB.
 """
 
 from __future__ import annotations
@@ -94,7 +97,7 @@ def read_files(root: Table) -> tuple[ManifestFile, ...]:
             raise ValueError(f"{entry.string(3)} uses chunk {exc.args[0]:016X}, which no bundle holds") from None
         files.append(ManifestFile(
             path="/".join(reversed(parts)),
-            size=entry.scalar(2, "I"),
+            size=sum(c.size for c in file_chunks),
             chunks=file_chunks,
             link=entry.string(9),
         ))

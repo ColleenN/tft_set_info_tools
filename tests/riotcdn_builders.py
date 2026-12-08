@@ -38,7 +38,8 @@ def _u64_vector(builder: flatbuffers.Builder, values: list[int]) -> int:
 
 
 def build_manifest(files: list[FileSpec], chunks_per_bundle: int = 2, manifest_id: int = 0xB3A88233405EEA7D,
-                   frame_size: int = 64, body_size: int | None = None) -> BuiltManifest:
+                   frame_size: int = 64, body_size: int | None = None,
+                   file_size_field: int | None = None) -> BuiltManifest:
     """A manifest whose chunks are packed into bundles in file order, and the bundles' contents."""
     built = BuiltManifest(data=b"")
     chunk_list = []
@@ -91,7 +92,7 @@ def build_manifest(files: list[FileSpec], chunks_per_bundle: int = 2, manifest_i
         builder.StartObject(10)
         builder.PrependUint64Slot(0, 0x9000 + i, 0)
         builder.PrependUint64Slot(1, file_dirs[i], 0)
-        builder.PrependUint32Slot(2, sum(len(c) for c in spec.chunks), 0)
+        builder.PrependUint32Slot(2, sum(len(c) for c in spec.chunks) if file_size_field is None else file_size_field, 0)
         builder.PrependUOffsetTRelativeSlot(3, name, 0)
         builder.PrependUOffsetTRelativeSlot(7, ids, 0)
         if link:

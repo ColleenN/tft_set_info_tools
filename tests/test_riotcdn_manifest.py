@@ -54,6 +54,11 @@ def test_find_matches_shell_patterns(built):
     ]
 
 
+def test_size_comes_from_the_chunks_not_the_size_field():
+    built = build_manifest(FILES, file_size_field=7)
+    assert [f.size for f in parse_manifest(built.data).files] == [204, 90, 510, 42]
+
+
 def test_reads_symlinks():
     built = build_manifest([FileSpec("Game/current", [], link="Game/v2")])
     f, = parse_manifest(built.data).files
