@@ -9,7 +9,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from tft_set_info_tools.scripts import generate_seed, load, unreal, update_src
+from tft_set_info_tools.scripts import generate_seed, load, riotcdn, unreal, update_src
 
 
 def load_env_file(path: str) -> None:
@@ -68,6 +68,12 @@ def build_parser() -> argparse.ArgumentParser:
             help="List, extract and convert files from the TFT client's Unreal containers.",
         )
     )
+    riotcdn.add_arguments(
+        subparsers.add_parser(
+            "riotcdn",
+            help="Read release manifests from Riot's patch CDN.",
+        )
+    )
 
     return parser
 
@@ -87,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
             load.run(args)
         elif args.command == "unreal":
             unreal.run(args)
+        elif args.command == "riotcdn":
+            riotcdn.run(args)
     except Exception as exc:
         print(traceback.format_exc(), file=sys.stderr)
         print(f"error: {exc}", file=sys.stderr)
