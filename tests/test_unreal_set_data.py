@@ -99,9 +99,9 @@ def test_items_and_augments(data):
     items = {i["apiName"]: i for i in data["items"]}
     assert items["DA_Deathblade"]["name"] == "Deathblade"
     assert items["DA_Deathblade"]["desc"] == "Gain 50% Attack Damage."
-    assert items["DA_Deathblade"]["tags"] == ["Item.Completed"]
+    assert items["DA_Deathblade"]["tags"] == ["Item.Equippable.Item.Craftable"]
     assert items["DA_Deathblade"]["composition"] == ["DA_Component_BFSword"]
-    assert items["DA_CyberneticBulk"]["tags"] == ["Augment.Silver"]
+    assert items["DA_CyberneticBulk"]["tags"] == ["Augment.Tier.Silver"]
     s = set_entry(data, 19)
     assert s["items"] == ["DA_Component_BFSword", "DA_Deathblade"]
     assert s["augments"] == ["DA_CyberneticBulk"]

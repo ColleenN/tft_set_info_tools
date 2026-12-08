@@ -55,9 +55,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     convert.add_argument("-s", "--set", type=int, dest="set_number",
                          help="Set number. Default: the highest set with champions.")
     convert.add_argument("--locale", default="en-US", help="Locale of the strings to use. Default: en-US.")
-    convert.add_argument("--previous", help="The previous upload's capture, to reuse its hand-made decisions.")
-    convert.add_argument("--previous-raw", help="The --raw export written alongside the previous upload.")
-    convert.add_argument("--raw", help="Also write the export before the loader-facing fixes, for --previous-raw next time.")
+    convert.add_argument("--channel", default="live", help="Channel the files were extracted from, for the metadata. Default: live.")
+    convert.add_argument("--source", help="Where the files came from, e.g. the release manifest URL, for the metadata.")
+    convert.add_argument("--raw", help="Also write the export before the loader-facing fixes, to compare against.")
     convert.add_argument("extracted", nargs="+", help="Folders of files extracted with `unreal extract`.")
 
 
@@ -125,7 +125,7 @@ def convert_files(args: argparse.Namespace) -> None:
     from tft_set_info_tools.unreal.upload import convert
 
     summary = convert(args.extracted, args.build, args.output, set_number=args.set_number, locale=args.locale,
-                      previous=args.previous, previous_raw=args.previous_raw, raw_output=args.raw)
+                      channel=args.channel, source=args.source, raw_output=args.raw)
     print(json.dumps(summary, indent=1))
 
 
