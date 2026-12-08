@@ -9,7 +9,7 @@ import struct
 from dataclasses import dataclass
 from typing import BinaryIO, Iterable
 
-from tft_set_info_tools.unreal.codecs import aes_decrypt, align, decompress, read_fstring
+from tft_set_info_tools.unreal.codecs import Opener, aes_decrypt, align, decompress, open_file, read_fstring
 
 logger = logging.getLogger(__name__)
 
@@ -61,14 +61,16 @@ def mount_root(mount_point: str) -> str:
 class PakFile:
     """Read a pak file's directory and files."""
 
-    def __init__(self, path: str | os.PathLike[str], aes_key: bytes | None = None) -> None:
+    def __init__(self, path: str | os.PathLike[str], aes_key: bytes | None = None,
+                 opener: Opener = open_file) -> None:
         self.path = os.fspath(path)
         self.aes_key = aes_key
+        self.opener = opener
         self.entries: list[PakEntry] = []
         self.mount_point = ""
         self.version = 0
         self.methods: list[str] = []
-        with open(self.path, "rb") as f:
+        with opener(self.path) as f:
             self._parse(f)
 
     def _read_maybe_encrypted(self, f: BinaryIO, offset: int, size: int, encrypted: bool) -> bytes:
@@ -211,7 +213,7 @@ class PakFile:
     def read(self, entry: PakEntry, f: BinaryIO | None = None) -> bytes:
         """Return an entry's uncompressed content."""
         if f is None:
-            with open(self.path, "rb") as f:
+            with self.opener(self.path) as f:
                 return self.read(entry, f)
         chunks = []
         remaining = entry.uncompressed_size
@@ -225,6 +227,14 @@ class PakFile:
             remaining -= n
         return b"".join(chunks)[:entry.uncompressed_size]
 
+    def read_ranges(self, entries: Iterable[PakEntry]) -> dict[str, list[tuple[int, int]]]:
+        """The (offset, length) ranges of the pak that reading the entries touches."""
+        ranges = [
+            (entry.offset + start, align(end - start) if entry.encrypted else end - start)
+            for entry in entries for start, end in entry.blocks
+        ]
+        return {self.path: ranges} if ranges else {}
+
     def find(self, *patterns: str) -> list[PakEntry]:
         """Entries whose path matches any of the fnmatch patterns."""
         return [e for e in self.entries if any(fnmatch.fnmatchcase(e.path, p) for p in patterns)]
@@ -234,7 +244,7 @@ class PakFile:
         """Write entries (all by default) under output, at their container paths."""
         entries = list(self.entries if entries is None else entries)
         logger.info("extracting %d files from %s to %s", len(entries), self.path, output)
-        with open(self.path, "rb") as f:
+        with self.opener(self.path) as f:
             for entry in entries:
                 target = os.path.join(output, entry.path)
                 if not overwrite and os.path.exists(target):

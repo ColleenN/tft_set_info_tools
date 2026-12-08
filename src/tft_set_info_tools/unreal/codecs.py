@@ -5,8 +5,17 @@ from __future__ import annotations
 import gzip
 import struct
 import zlib
+from collections.abc import Callable
+from typing import BinaryIO
 
 AES_BLOCK_SIZE = 16
+
+Opener = Callable[[str], BinaryIO]
+
+
+def open_file(path: str) -> BinaryIO:
+    """The default opener: a container's files on disk."""
+    return open(path, "rb")
 
 
 def parse_aes_key(key: str | bytes) -> bytes:

@@ -9,7 +9,7 @@ import struct
 from dataclasses import dataclass
 from typing import BinaryIO, Iterable
 
-from tft_set_info_tools.unreal.codecs import aes_decrypt, align, decompress, read_fstring
+from tft_set_info_tools.unreal.codecs import Opener, aes_decrypt, align, decompress, open_file, read_fstring
 from tft_set_info_tools.unreal.pak import mount_root
 
 logger = logging.getLogger(__name__)
@@ -44,12 +44,14 @@ class IoStoreReader:
     compression blocks.
     """
 
-    def __init__(self, path: str | os.PathLike[str], aes_key: bytes | None = None) -> None:
+    def __init__(self, path: str | os.PathLike[str], aes_key: bytes | None = None,
+                 opener: Opener = open_file) -> None:
         self.path = os.fspath(path)
         self.aes_key = aes_key
+        self.opener = opener
         self.entries: list[IoStoreEntry] = []
         self.mount_point = ""
-        with open(self.path, "rb") as f:
+        with opener(self.path) as f:
             self._toc = f.read()
         self._parse()
 
@@ -174,7 +176,7 @@ class IoStoreReader:
                 block_offset, compressed, uncompressed, method = self.compression_block(i)
                 partition = block_offset // self.partition_size if self.partition_count > 1 else 0
                 if partition not in files:
-                    files[partition] = open(self._cas_path(partition), "rb")
+                    files[partition] = self.opener(self._cas_path(partition))
                 f = files[partition]
                 f.seek(block_offset - partition * self.partition_size)
                 raw = f.read(align(compressed) if self.encrypted else compressed)
@@ -188,6 +190,22 @@ class IoStoreReader:
             if own:
                 for f in files.values():
                     f.close()
+
+    def read_ranges(self, entries: Iterable[IoStoreEntry]) -> dict[str, list[tuple[int, int]]]:
+        """The (offset, length) ranges of each .ucas file that reading the entries touches."""
+        ranges: dict[str, list[tuple[int, int]]] = {}
+        for entry in entries:
+            if not entry.length:
+                continue
+            first = entry.offset // self.block_size
+            last = (entry.offset + entry.length - 1) // self.block_size
+            for i in range(first, last + 1):
+                block_offset, compressed, _, _ = self.compression_block(i)
+                partition = block_offset // self.partition_size if self.partition_count > 1 else 0
+                ranges.setdefault(self._cas_path(partition), []).append(
+                    (block_offset - partition * self.partition_size,
+                     align(compressed) if self.encrypted else compressed))
+        return ranges
 
     def read(self, entry: IoStoreEntry, files: dict[int, BinaryIO] | None = None) -> bytes:
         return self.read_range(entry.offset, entry.length, files)
