@@ -1,4 +1,4 @@
-# Image for the scheduled loader jobs. Runs `tft-scripts`; each job passes its
+# Image for the scheduled loader and build archive jobs. Runs `tft-scripts`; each job passes its
 # arguments (e.g. `--env-file /job-configs/loaders/cdragon.env load cdragon`).
 FROM python:3.12-slim
 
@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install ".[gcp]" && rm -rf /app/src
+RUN pip install ".[gcp,riotcdn,unreal]" && rm -rf /app/src
 
 USER nobody
 

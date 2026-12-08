@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 
 logger = logging.getLogger(__name__)
+
+BUCKET_ENV_VAR = "TFT_ARCHIVE_BUCKET"
+VERSION_SETS_ENV_VAR = "TFT_ARCHIVE_VERSION_SETS"
+WORK_DIR_ENV_VAR = "TFT_ARCHIVE_WORK_DIR"
+DEFAULT_VERSION_SETS = ["live-NA1"]
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -31,6 +37,21 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
              "or the TFT public channel for a manifest file.",
     )
     fetch.add_argument("manifest", help="A .manifest file, or its URL.")
+
+    archive = commands.add_parser(
+        "archive",
+        help="Extract the build Patchsieve says is published and upload it to a bucket, unless already archived.",
+    )
+    archive.add_argument("--bucket", help=f"Bucket to archive into. Default: ${BUCKET_ENV_VAR}.")
+    archive.add_argument(
+        "--version-set", action="append", dest="version_sets",
+        help=f"Patchsieve version set to follow, e.g. live-NA1. Repeatable; a revision is archived once. "
+             f"Default: ${VERSION_SETS_ENV_VAR} (comma-separated), else {DEFAULT_VERSION_SETS[0]}.",
+    )
+    archive.add_argument("--set", type=int, dest="set_number",
+                         help="Set number for the plugin names. Default: from the release's build recipe.")
+    archive.add_argument("--force", action="store_true", help="Archive again even if the build is already archived.")
+    archive.add_argument("--work-dir", help=f"Where to extract before uploading. Default: ${WORK_DIR_ENV_VAR}, else /tmp.")
 
 
 def read_source(source: str) -> bytes:
@@ -80,8 +101,33 @@ def fetch_files(args: argparse.Namespace) -> None:
     logger.info("downloaded %d files in %d requests", len(files), fetcher.requests)
 
 
+def archive_build(args: argparse.Namespace) -> None:
+    from tft_set_info_tools.riotcdn.archive import archive
+    from tft_set_info_tools.scripts.unreal import AES_KEY_ENV_VAR
+    from tft_set_info_tools.unreal.codecs import parse_aes_key
+
+    bucket = args.bucket or os.environ.get(BUCKET_ENV_VAR)
+    if not bucket:
+        raise ValueError(f"missing --bucket or ${BUCKET_ENV_VAR}")
+    version_sets = args.version_sets or [
+        v.strip() for v in os.environ.get(VERSION_SETS_ENV_VAR, "").split(",") if v.strip()
+    ] or DEFAULT_VERSION_SETS
+    key = os.environ.get(AES_KEY_ENV_VAR)
+    if not key:
+        raise ValueError(f"missing ${AES_KEY_ENV_VAR}: the client's containers are encrypted")
+
+    from google.cloud import storage
+
+    with storage.Client() as client:
+        result = archive(client, bucket, version_sets, parse_aes_key(key), set_number=args.set_number,
+                         force=args.force, work_dir=args.work_dir or os.environ.get(WORK_DIR_ENV_VAR))
+    print(json.dumps({"archived": result.archived, "skipped": result.skipped}))
+
+
 def run(args: argparse.Namespace) -> None:
     if args.riotcdn_command == "list":
         list_files(args)
     elif args.riotcdn_command == "fetch":
         fetch_files(args)
+    elif args.riotcdn_command == "archive":
+        archive_build(args)
