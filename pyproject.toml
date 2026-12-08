@@ -27,11 +27,15 @@ unreal = [
     "cryptography>=42",
     "pyooz>=0.0.8",
 ]
+riotcdn = [
+    "pyzstd>=0.16",
+]
 all = [
-    "tft_set_info_tools[gcp,unreal]",
+    "tft_set_info_tools[gcp,riotcdn,unreal]",
 ]
 dev = [
-    "tft_set_info_tools[unreal]",
+    "tft_set_info_tools[riotcdn,unreal]",
+    "flatbuffers>=24",
     "pytest>=8",
     "time-machine>=2",
     "build>=1",
