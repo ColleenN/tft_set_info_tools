@@ -140,7 +140,7 @@ def archive_build(args: argparse.Namespace) -> None:
         result = archive(client, bucket, version_sets, parse_aes_key(key), set_number=args.set_number,
                          force=args.force, work_dir=args.work_dir or os.environ.get(WORK_DIR_ENV_VAR),
                          capture=capture)
-    print(json.dumps({"archived": result.archived, "skipped": result.skipped}))
+    print(json.dumps({"archived": result.archived, "skipped": result.skipped, "in_progress": result.in_progress}))
 
 
 def run(args: argparse.Namespace) -> None:
