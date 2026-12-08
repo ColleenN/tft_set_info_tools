@@ -55,16 +55,23 @@ def list_files(args: argparse.Namespace) -> None:
         print(f"{f.size:>12} {f.path}")
 
 
-def fetch_files(args: argparse.Namespace) -> None:
+def open_release(source: str, cdn: str | None = None):
+    """A release's manifest and a fetcher for its bundles, from a manifest file or URL."""
     from tft_set_info_tools.riotcdn import parse_manifest
-    from tft_set_info_tools.riotcdn.remote import DEFAULT_CDN, BundleFetcher, cdn_from_manifest_url, download
+    from tft_set_info_tools.riotcdn.remote import DEFAULT_CDN, BundleFetcher, cdn_from_manifest_url
 
-    is_url = args.manifest.startswith(("https://", "http://"))
-    cdn = args.cdn or (cdn_from_manifest_url(args.manifest) if is_url else DEFAULT_CDN)
-    files = parse_manifest(read_source(args.manifest)).find(*args.pattern)
+    is_url = source.startswith(("https://", "http://"))
+    cdn = cdn or (cdn_from_manifest_url(source) if is_url else DEFAULT_CDN)
+    return parse_manifest(read_source(source)), BundleFetcher(cdn)
+
+
+def fetch_files(args: argparse.Namespace) -> None:
+    from tft_set_info_tools.riotcdn.remote import download
+
+    manifest, fetcher = open_release(args.manifest, args.cdn)
+    files = manifest.find(*args.pattern)
     if not files:
         raise ValueError(f"no files in the manifest match {', '.join(args.pattern)}")
-    fetcher = BundleFetcher(cdn)
     for f in files:
         target = os.path.join(args.output, f.path)
         os.makedirs(os.path.dirname(target), exist_ok=True)
