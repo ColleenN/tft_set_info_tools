@@ -6,7 +6,10 @@ import struct
 from dataclasses import dataclass, field
 
 import flatbuffers
+import httpx
 import pyzstd
+
+CDN = "https://cdn.test/channels/public"
 
 
 @dataclass
@@ -123,3 +126,34 @@ def build_manifest(files: list[FileSpec], chunks_per_bundle: int = 2, manifest_i
                          len(body) if body_size is None else body_size)
     built.data = header + compressed + b"\0" * 256
     return built
+
+
+class FakeCdn:
+    """Serves bundles like CloudFront: one range, several ranges as multipart, or the whole file."""
+
+    def __init__(self, bundles, honor_ranges=True):
+        self.bundles = {f"/channels/public/bundles/{k:016X}.bundle": v for k, v in bundles.items()}
+        self.honor_ranges = honor_ranges
+        self.ranges = []
+        self.requested = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        body = self.bundles.get(request.url.path)
+        if body is None:
+            return httpx.Response(404)
+        header = request.headers.get("range")
+        if not header or not self.honor_ranges:
+            return httpx.Response(200, content=body)
+        spans = [tuple(map(int, r.split("-"))) for r in header.removeprefix("bytes=").split(",")]
+        self.ranges.append(spans)
+        self.requested.extend((request.url.path, span) for span in spans)
+        if len(spans) == 1:
+            start, last = spans[0]
+            return httpx.Response(206, content=body[start:last + 1],
+                                  headers={"content-range": f"bytes {start}-{last}/{len(body)}"})
+        out = b""
+        for start, last in spans:
+            out += (b"\r\n--B0UND\r\nContent-Type: application/octet-stream\r\n"
+                    + f"Content-Range: bytes {start}-{last}/{len(body)}\r\n\r\n".encode() + body[start:last + 1])
+        out += b"\r\n--B0UND--\r\n"
+        return httpx.Response(206, content=out, headers={"content-type": "multipart/byteranges; boundary=B0UND"})
