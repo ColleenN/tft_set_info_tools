@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -15,6 +18,19 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help="Only files whose path matches this shell-style pattern. Repeatable.",
     )
     list_parser.add_argument("manifest", help="A .manifest file, or its URL.")
+
+    fetch = commands.add_parser("fetch", help="Download a release's files from the CDN's bundles.")
+    fetch.add_argument(
+        "-p", "--pattern", action="append", required=True,
+        help="Download files whose path matches this shell-style pattern. Repeatable.",
+    )
+    fetch.add_argument("-o", "--output", required=True, help="Directory to download into, keeping the files' paths.")
+    fetch.add_argument(
+        "--cdn",
+        help="Channel URL the bundles are under. Default: taken from the manifest URL, "
+             "or the TFT public channel for a manifest file.",
+    )
+    fetch.add_argument("manifest", help="A .manifest file, or its URL.")
 
 
 def read_source(source: str) -> bytes:
@@ -39,6 +55,26 @@ def list_files(args: argparse.Namespace) -> None:
         print(f"{f.size:>12} {f.path}")
 
 
+def fetch_files(args: argparse.Namespace) -> None:
+    from tft_set_info_tools.riotcdn import parse_manifest
+    from tft_set_info_tools.riotcdn.remote import DEFAULT_CDN, BundleFetcher, cdn_from_manifest_url, download
+
+    is_url = args.manifest.startswith(("https://", "http://"))
+    cdn = args.cdn or (cdn_from_manifest_url(args.manifest) if is_url else DEFAULT_CDN)
+    files = parse_manifest(read_source(args.manifest)).find(*args.pattern)
+    if not files:
+        raise ValueError(f"no files in the manifest match {', '.join(args.pattern)}")
+    fetcher = BundleFetcher(cdn)
+    for f in files:
+        target = os.path.join(args.output, f.path)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        logger.info("downloading %s (%d bytes)", f.path, f.size)
+        download(f, fetcher, target)
+    logger.info("downloaded %d files in %d requests", len(files), fetcher.requests)
+
+
 def run(args: argparse.Namespace) -> None:
     if args.riotcdn_command == "list":
         list_files(args)
+    elif args.riotcdn_command == "fetch":
+        fetch_files(args)

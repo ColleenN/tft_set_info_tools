@@ -43,13 +43,14 @@ def build_manifest(files: list[FileSpec], chunks_per_bundle: int = 2, manifest_i
     """A manifest whose chunks are packed into bundles in file order, and the bundles' contents."""
     built = BuiltManifest(data=b"")
     chunk_list = []
-    next_chunk = 0x1000
+    known: dict[bytes, int] = {}
     for spec in files:
         ids = []
         for payload in spec.chunks:
-            ids.append(next_chunk)
-            chunk_list.append((next_chunk, payload, pyzstd.compress(payload)))
-            next_chunk += 1
+            if payload not in known:
+                known[payload] = 0x1000 + len(known)
+                chunk_list.append((known[payload], payload, pyzstd.compress(payload)))
+            ids.append(known[payload])
         built.chunk_ids[spec.path] = ids
 
     directories = {"": (0, 0)}
