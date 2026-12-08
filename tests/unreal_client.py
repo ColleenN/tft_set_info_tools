@@ -72,16 +72,16 @@ def build_client(root: Path) -> None:
     write(root, f"{SET}/Traits/Ranger/DA_Ranger.uasset", build_zen(
         ["DA_Ranger", "Identifier.Trait.Ranger", "/Set_19/Traits/Ranger/T_Ranger"], body=texts(4, 5, 6)))
     write(root, f"{SET}/Traits/Ranger/CT_Ranger.uasset", curve_table({"AttackSpeed": [(1, 10), (2, 25)]}))
-    deathblade = ["DA_Deathblade", "Identifier.Item.Deathblade", "Item.Completed", "/Item_Shared/Item/Deathblade/T_Deathblade",
+    deathblade = ["DA_Deathblade", "Identifier.Item.Deathblade", "Item.Equippable.Item.Craftable", "/Item_Shared/Item/Deathblade/T_Deathblade",
                   "/Item_Shared/Item/Component_BFSword/DA_Component_BFSword", "DA_Component_BFSword"]
     write(root, f"{ITEMS}/Deathblade/DA_Deathblade.uasset", build_zen(
         deathblade, ["/Item_Shared/Item/Component_BFSword/DA_Component_BFSword"],
         body=texts(7, 8) + component_references(deathblade, "BFSword", 2),
     ))
     write(root, f"{ITEMS}/Component_BFSword/DA_Component_BFSword.uasset", build_zen(
-        ["DA_Component_BFSword", "Identifier.Item.BFSword", "Item.Component"], body=texts(9)))
+        ["DA_Component_BFSword", "Identifier.Item.BFSword", "Item.Equippable.Item.Component"], body=texts(9)))
     write(root, f"{SET}/Augments/DA_CyberneticBulk.uasset", build_zen(
-        ["DA_CyberneticBulk", "Identifier.Augment.CyberneticBulk", "Augment.Silver"], body=texts(10, 11)))
+        ["DA_CyberneticBulk", "Identifier.Augment.CyberneticBulk", "Augment.Tier.Silver"], body=texts(10, 11)))
     write(root, f"{SET}/Champions/DA_NotAnAsset.uasset", b"\0" * 8)
     write(root, f"{SET}/DT_19_ChampionsTable.uasset", champions_table(["DA_Kalista19"], {"DA_Kalista19"}))
     write(root, f"{LOCALIZATION}/Game/en-US/Game.locres", build_locres(STRINGS))

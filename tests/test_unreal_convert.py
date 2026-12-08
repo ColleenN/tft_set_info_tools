@@ -24,31 +24,24 @@ def read_capture(path):
     return json.loads(gzip.decompress(path.read_bytes()))
 
 
-def previous_upload(tmp_path, client):
-    """A first upload, with its tags translated and its items split by hand."""
-    raw = tmp_path / "raw.json"
-    convert([client], BUILD, tmp_path / "first", raw_output=raw)
-    capture, = (tmp_path / "first").glob("*.json.gz")
-    data = read_capture(capture)
-    for item in data["items"]:
-        item["tags"] = [{"Item.Completed": "{d1e0c3b7}"}.get(t, t) for t in item["tags"]]
-    data["setData"][0]["items"] = ["DA_Deathblade", "DA_Component_BFSword"]
-    capture.write_bytes(gzip.compress(json.dumps(data).encode()))
-    return capture, raw
+def converted_items(client, tmp_path, **kwargs):
+    convert([client], BUILD, tmp_path / "upload", **kwargs)
+    data = read_capture(next((tmp_path / "upload").glob("*.json.gz")))
+    return {i["apiName"]: i for i in data["items"]}
 
 
 @time_machine.travel(NOW, tick=False)
 def test_writes_capture_and_metadata(client, tmp_path):
-    summary = convert([client], BUILD, tmp_path / "upload")
+    summary = convert([client], BUILD, tmp_path / "upload", source="https://cdn/releases/ABC.manifest")
     capture = tmp_path / "upload" / "20261124T030000Z_en_us.json.gz"
     raw = gzip.decompress(capture.read_bytes())
     assert json.loads((tmp_path / "upload" / "metadata_20261124T030000Z.json").read_text()) == {
-        "mirror-target": "manual-pbe-client-extract",
-        "source-url": "manual:tft-pbe-client-extract-set19",
+        "mirror-target": "client-extract",
+        "source-url": "https://cdn/releases/ABC.manifest",
         "captured-at": NOW,
         "sha256": summary["sha256"],
         "size-bytes": str(len(raw)),
-        "channel": "pbe",
+        "channel": "live",
         "cdragon-version": "19.1.6018196+rls-19.1.0.6018196",
         "cdragon-status": f"{NOW} done",
     }
@@ -69,37 +62,18 @@ def test_writes_capture_and_metadata(client, tmp_path):
     assert s["augments"] == ["DA_CyberneticBulk"]
 
 
-def test_unchanged_items_reuse_the_previous_decisions(client, tmp_path):
-    previous, previous_raw = previous_upload(tmp_path, client)
-    convert([client], BUILD, tmp_path / "second", previous=previous, previous_raw=previous_raw)
-    data = read_capture(next((tmp_path / "second").glob("*.json.gz")))
-    items = {i["apiName"]: i for i in data["items"]}
-    assert items["DA_Deathblade"]["tags"] == ["{d1e0c3b7}"]
-    assert data["setData"][0]["items"] == ["DA_Deathblade", "DA_Component_BFSword"]
-    assert data["setData"][0]["augments"] == ["DA_CyberneticBulk"]
+def test_client_tags_become_cdragon_codes(client, tmp_path):
+    items = converted_items(client, tmp_path)
+    assert items["DA_Deathblade"]["tags"] == ["{7ea41d13}"]
+    assert items["DA_Component_BFSword"]["tags"] == ["component"]
+    assert items["DA_CyberneticBulk"]["tags"] == ["{d11fd6d5}"]
 
 
-def test_stops_on_items_with_new_tags(client, tmp_path):
-    previous, previous_raw = previous_upload(tmp_path, client)
-    raw = json.loads(previous_raw.read_text())
-    next(i for i in raw["items"] if i["apiName"] == "DA_Deathblade")["tags"] = ["Item.Old"]
-    previous_raw.write_text(json.dumps(raw))
-    with pytest.raises(ConversionError, match=r"translating by hand: \['DA_Deathblade'\]"):
-        convert([client], BUILD, tmp_path / "second", previous=previous, previous_raw=previous_raw)
-
-
-def test_stops_on_items_new_since_the_previous_upload(client, tmp_path):
-    previous, previous_raw = previous_upload(tmp_path, client)
-    data = read_capture(previous)
-    data["setData"][0]["augments"] = []
-    previous.write_bytes(gzip.compress(json.dumps(data).encode()))
-    with pytest.raises(ConversionError, match=r"items/augments split: \['DA_CyberneticBulk'\]"):
-        convert([client], BUILD, tmp_path / "second", previous=previous, previous_raw=previous_raw)
-
-
-def test_previous_needs_its_raw_export(client, tmp_path):
-    with pytest.raises(ValueError, match="go together"):
-        convert([client], BUILD, tmp_path / "upload", previous=tmp_path / "x.json.gz")
+@time_machine.travel(NOW, tick=False)
+def test_metadata_channel_and_default_source(client, tmp_path):
+    convert([client], BUILD, tmp_path / "upload", channel="pbe")
+    metadata = json.loads((tmp_path / "upload" / "metadata_20261124T030000Z.json").read_text())
+    assert (metadata["channel"], metadata["source-url"]) == ("pbe", "manual:tft-pbe-client-extract-set19")
 
 
 def test_needs_the_champions_table(client, tmp_path):
@@ -133,12 +107,13 @@ def test_trait_styles():
 
 @time_machine.travel(NOW, tick=False)
 def test_cli(client, tmp_path, capsys):
-    raw = tmp_path / "raw.json"
-    assert main(["unreal", "convert", "-b", BUILD, "-s", "19", "-o", str(tmp_path / "upload"),
-                 "--raw", str(raw), str(client)]) == 0
+    raw = tmp_path / "debug" / "raw.json"
+    assert main(["unreal", "convert", "-b", BUILD, "-s", "19", "-o", str(tmp_path / "upload"), "--channel", "pbe",
+                 "--source", "manual", "--raw", str(raw), str(client)]) == 0
     summary = json.loads(capsys.readouterr().out)
     assert summary["file"] == "20261124T030000Z_en_us.json.gz"
-    assert json.loads(raw.read_text())["items"][0]["tags"] == ["Item.Component"]
+    assert (summary["channel"], summary["source-url"]) == ("pbe", "manual")
+    assert json.loads(raw.read_text())["items"][0]["tags"] == ["Item.Equippable.Item.Component"]
 
 
 def add_tactician_and_thief_items(client):
@@ -150,12 +125,9 @@ def add_tactician_and_thief_items(client):
 
 def test_marks_tactician_and_thief_items(client, tmp_path):
     add_tactician_and_thief_items(client)
-    convert([client], BUILD, tmp_path / "upload")
-    items = {i["apiName"]: i for i in read_capture(next((tmp_path / "upload").glob("*.json.gz")))["items"]}
-    assert items["DA_TacticiansCrown"]["tags"] == [
-        "Item.Equippable.Item.Craftable", "Item.Equippable.Item.Tacticians", "{d304f83b}"]
-    assert items["DA_ThiefsGloves"]["tags"][-1] == "{218b53a5}"
-    assert items["DA_Deathblade"]["tags"] == ["Item.Completed"]
+    items = converted_items(client, tmp_path)
+    assert items["DA_TacticiansCrown"]["tags"] == ["{7ea41d13}", "{d304f83b}"]
+    assert items["DA_ThiefsGloves"]["tags"] == ["{7ea41d13}", "{218b53a5}"]
 
 
 def test_augments_and_consumables_naming_those_items_are_not_marked(client, tmp_path):
@@ -164,41 +136,18 @@ def test_augments_and_consumables_naming_those_items_are_not_marked(client, tmp_
          "Item.Equippable.Item.ThiefsGloves"], body=texts(10)))
     write(client, f"{ITEMS}/Salvager/DA_ScissorSalvager.uasset", build_zen(
         ["DA_ScissorSalvager", "Identifier.Item.ScissorSalvager", "Item.Equippable.Consumable",
-         "Item.Equippable.Item.Tacticians"], body=texts(7)))
-    convert([client], BUILD, tmp_path / "upload")
-    items = {i["apiName"]: i for i in read_capture(next((tmp_path / "upload").glob("*.json.gz")))["items"]}
-    assert "{218b53a5}" not in items["DA_BandOfThieves"]["tags"]
-    assert "{d304f83b}" not in items["DA_ScissorSalvager"]["tags"]
-
-
-def test_marks_them_on_top_of_the_previous_translation(client, tmp_path):
-    add_tactician_and_thief_items(client)
-    previous, previous_raw = previous_upload(tmp_path, client)
-    data = read_capture(previous)
-    for item in data["items"]:
-        if item["apiName"] in ("DA_TacticiansCrown", "DA_ThiefsGloves"):
-            item["tags"] = ["{7ea41d13}"]
-    data["setData"][0]["items"] += ["DA_TacticiansCrown", "DA_ThiefsGloves"]
-    previous.write_bytes(gzip.compress(json.dumps(data).encode()))
-    convert([client], BUILD, tmp_path / "second", previous=previous, previous_raw=previous_raw)
-    items = {i["apiName"]: i for i in read_capture(next((tmp_path / "second").glob("*.json.gz")))["items"]}
-    assert items["DA_TacticiansCrown"]["tags"] == ["{7ea41d13}", "{d304f83b}"]
-    assert items["DA_ThiefsGloves"]["tags"] == ["{7ea41d13}", "{218b53a5}"]
+         "Item.Equippable.Item.Tacticians", "Item.Equippable.Item.Radiant", "Item.Equippable.Item.Emblem"],
+        body=texts(7)))
+    items = converted_items(client, tmp_path)
+    assert items["DA_BandOfThieves"]["tags"] == ["{d11fd6d5}"]
+    assert items["DA_ScissorSalvager"]["tags"] == []
 
 
 def test_set_mechanic_items_are_marked_equippable(client, tmp_path):
     for name, tags in [("Bard19_UniqueItem", ["Item.Equippable.CantReforge", "Item.Equippable.Item.Set19.BardUnique"]),
                        ("IonicSpark19_SmallADConsumable", ["Item.Equippable.Consumable.IonicSparkBoost.Small"])]:
         write(client, f"{SET}/Items/DA_{name}.uasset", build_zen([f"DA_{name}", f"Identifier.Item.{name}"] + tags, body=texts(7)))
-    previous, previous_raw = previous_upload(tmp_path, client)
-    data = read_capture(previous)
-    for item in data["items"]:
-        if item["apiName"] in ("DA_Bard19_UniqueItem", "DA_IonicSpark19_SmallADConsumable"):
-            item["tags"] = []
-    data["setData"][0]["items"] += ["DA_Bard19_UniqueItem", "DA_IonicSpark19_SmallADConsumable"]
-    previous.write_bytes(gzip.compress(json.dumps(data).encode()))
-    convert([client], BUILD, tmp_path / "second", previous=previous, previous_raw=previous_raw)
-    items = {i["apiName"]: i for i in read_capture(next((tmp_path / "second").glob("*.json.gz")))["items"]}
+    items = converted_items(client, tmp_path)
     assert items["DA_Bard19_UniqueItem"]["tags"] == ["SetMechanicItem"]
     assert items["DA_IonicSpark19_SmallADConsumable"]["tags"] == []
 
@@ -207,11 +156,16 @@ def test_set_tagged_items_already_equippable_are_left_alone(client, tmp_path):
     write(client, f"{SET}/Traits/TrueDamage/DA_TrueDamage19_Emblem.uasset", build_zen(
         ["DA_TrueDamage19_Emblem", "Identifier.Item.TrueDamageEmblem", "Item.Equippable.Item.Emblem.Elusive",
          "Item.Equippable.Item.Set19.TrueDamageEmblem"], body=texts(7)))
-    previous, previous_raw = previous_upload(tmp_path, client)
-    data = read_capture(previous)
-    next(i for i in data["items"] if i["apiName"] == "DA_TrueDamage19_Emblem")["tags"] = ["{ebcd1bac}"]
-    data["setData"][0]["items"] += ["DA_TrueDamage19_Emblem"]
-    previous.write_bytes(gzip.compress(json.dumps(data).encode()))
-    convert([client], BUILD, tmp_path / "second", previous=previous, previous_raw=previous_raw)
-    items = {i["apiName"]: i for i in read_capture(next((tmp_path / "second").glob("*.json.gz")))["items"]}
+    items = converted_items(client, tmp_path)
     assert items["DA_TrueDamage19_Emblem"]["tags"] == ["{ebcd1bac}"]
+
+
+def test_an_emblem_grants_its_trait_by_api_name(client, tmp_path):
+    for name, tag in [("Ranger_Emblem", "Item.Equippable.Item.Emblem.Elusive"),
+                      ("RangerBow", "Item.Equippable.Item.Craftable")]:
+        write(client, f"{ITEMS}/{name}/DA_{name}.uasset", build_zen(
+            [f"DA_{name}", f"Identifier.Item.{name}", tag], ["/Set_19/Traits/Ranger/DA_Ranger"], body=texts(7)))
+    items = converted_items(client, tmp_path)
+    assert items["DA_Ranger_Emblem"]["tags"] == ["{ebcd1bac}"]
+    assert items["DA_Ranger_Emblem"]["incompatibleTraits"] == ["DA_Ranger"]
+    assert items["DA_RangerBow"]["incompatibleTraits"] == []
