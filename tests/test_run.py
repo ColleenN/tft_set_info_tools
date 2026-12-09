@@ -240,20 +240,30 @@ def change_rows(bigquery):
     return {row["source_object"]: row for row in loads_by_table(bigquery).get("capture_changes", [])}
 
 
-def test_a_client_capture_takes_its_change_flags_from_its_metadata():
-    blob = client_blob("20261209T020336Z", 6110175, new_patch="false", data_changed="true", change_count="3",
-                       compared_with=client_version(6086653))
-    blob.download_as_bytes = None
+def test_metadata_that_disagrees_with_the_comparison_is_logged(caplog):
+    first = client_blob("20261208T104030Z", 6086653)
+    second = client_blob("20261209T020336Z", 6110175, new_patch="false", data_changed="true")
 
-    result, bigquery = run(FakeStorage([blob]), channels=("client",))
+    _, bigquery = run(FakeStorage([first, second]), channels=("client",))
 
-    row = change_rows(bigquery)[blob.name]
-    assert row["channel"] == "live"
-    assert (row["patch"], row["revision"]) == ("16.1", 6110175)
-    assert (row["new_patch"], row["data_changed"], row["change_count"]) == (False, True, 3)
-    assert row["compared_with"] == client_version(6086653)
-    assert row["origin"] == "metadata"
-    assert result.changes_recorded == [blob.name]
+    assert change_rows(bigquery)[second.name]["data_changed"] is False
+    assert "metadata says data-changed=true" in caplog.text
+
+
+def test_each_change_gets_a_details_row_before_its_summary():
+    first = client_blob("20261208T104030Z", 6086653)
+    changed = client_blob("20261209T020336Z", 6110175, payload=with_zilean_cost(3))
+
+    _, bigquery = run(FakeStorage([first, changed]), channels=("client",))
+
+    [detail] = loads_by_table(bigquery)["capture_change_details"]
+    assert detail["source_object"] == changed.name
+    assert (detail["kind"], detail["api_name"], detail["field"]) == ("unit", "TFT16_Zilean", "cost")
+    assert (json.loads(detail["old_value"]), json.loads(detail["new_value"])) == (2, 3)
+    assert detail["compared_with"] == client_version(6086653)
+    assert detail["summary"] == "Zilean (unit) cost: 2 → 3"
+    tables = [destination.rsplit(".", 1)[-1] for destination, _, _ in bigquery.loads]
+    assert tables.index("capture_change_details") < len(tables) - 1 - tables[::-1].index("capture_changes")
 
 
 def test_a_client_capture_without_flags_is_compared_with_the_build_before_it():

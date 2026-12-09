@@ -9,9 +9,12 @@ in loaded_captures, which is written after all of its reference rows. The
 same object can be loaded under more than one channel.
 
 capture_changes has one row per client capture: whether it's a new patch
-and whether it changed the game data (see ``loaders.cdragon.changes``). It's
-written separately from loaded_captures, so captures loaded before it existed
-get a row too. A run that dies
+and whether it changed the game data (see ``loaders.cdragon.changes``), and
+capture_change_details one row per change, with old and new values as JSON
+text. They're written separately from loaded_captures, so captures loaded
+before they existed get rows too. A capture's details are written before its
+capture_changes row; remove_partial_changes() deletes details left without
+one. A run that dies
 partway through a capture leaves rows with no loaded_captures entry;
 remove_partial_loads() deletes those before the capture is loaded again.
 """
@@ -61,6 +64,22 @@ CAPTURE_CHANGES_COLUMNS = {
     "recorded_at": "TIMESTAMP",
 }
 
+CAPTURE_CHANGE_DETAILS_TABLE = "capture_change_details"
+CAPTURE_CHANGE_DETAILS_COLUMNS = {
+    "source_object": "STRING",
+    "channel": "STRING",
+    "revision": "INT64",
+    "compared_with": "STRING",
+    "kind": "STRING",
+    "api_name": "STRING",
+    "name": "STRING",
+    "field": "STRING",
+    "old_value": "STRING",
+    "new_value": "STRING",
+    "summary": "STRING",
+    "recorded_at": "TIMESTAMP",
+}
+
 LOADED = "loaded"
 SKIPPED = "skipped"
 
@@ -70,6 +89,8 @@ def table_columns(name: str) -> dict[str, str]:
         return LOADED_CAPTURES_COLUMNS
     if name == CAPTURE_CHANGES_TABLE:
         return CAPTURE_CHANGES_COLUMNS
+    if name == CAPTURE_CHANGE_DETAILS_TABLE:
+        return CAPTURE_CHANGE_DETAILS_COLUMNS
     return {**VERSION_COLUMNS, **REFERENCE_TABLES[name].columns}
 
 
@@ -77,7 +98,7 @@ class ReferenceWriter(TableWriter):
     """Writes to the reference tables and loaded_captures in one dataset."""
 
     def ensure_tables(self) -> None:
-        for name in [*REFERENCE_TABLES, LOADED_CAPTURES_TABLE, CAPTURE_CHANGES_TABLE]:
+        for name in [*REFERENCE_TABLES, LOADED_CAPTURES_TABLE, CAPTURE_CHANGES_TABLE, CAPTURE_CHANGE_DETAILS_TABLE]:
             self.ensure_table(name, table_columns(name))
 
     def recorded_captures(self) -> set[tuple[str, str]]:
@@ -91,6 +112,13 @@ class ReferenceWriter(TableWriter):
         """Source objects that already have a capture_changes row."""
         rows = self.query(f"SELECT DISTINCT source_object FROM `{self.table_id(CAPTURE_CHANGES_TABLE)}`")
         return {row["source_object"] for row in rows}
+
+    def remove_partial_changes(self) -> None:
+        """Delete change details whose capture never got its capture_changes row."""
+        self.query(
+            f"DELETE FROM `{self.table_id(CAPTURE_CHANGE_DETAILS_TABLE)}` d WHERE NOT EXISTS "
+            f"(SELECT 1 FROM `{self.table_id(CAPTURE_CHANGES_TABLE)}` c WHERE c.source_object = d.source_object)"
+        )
 
     def remove_partial_loads(self) -> set[tuple[str, str]]:
         """Delete rows from captures that never reached loaded_captures on their channel.
