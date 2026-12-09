@@ -8,6 +8,10 @@ mirror recorded a status are loaded, with a NULL cdragon_status.
 A capture that fails to load is logged and left unrecorded, so the next run
 tries it again; the run carries on with the other captures and reports the
 failures at the end.
+
+Each client capture also gets a capture_changes row, whether it was loaded
+in this run or before. One that can't be compared is logged and tried again
+next run; it doesn't fail the run.
 """
 
 from __future__ import annotations
@@ -16,7 +20,8 @@ import logging
 from dataclasses import dataclass, field
 
 from tft_set_info_tools.datasource import CDragonPairedSnapshotDataSource
-from tft_set_info_tools.loaders.cdragon.bigquery import LOADED, SKIPPED, ReferenceWriter
+from tft_set_info_tools.loaders.cdragon.bigquery import CAPTURE_CHANGES_TABLE, LOADED, SKIPPED, ReferenceWriter
+from tft_set_info_tools.loaders.cdragon.changes import change_row
 from tft_set_info_tools.loaders.cdragon.captures import CapturePair, list_capture_pairs
 from tft_set_info_tools.loaders.cdragon.sets import sets_to_load
 from tft_set_info_tools.scripts.reference_tables import REFERENCE_TABLES
@@ -30,6 +35,7 @@ class RunResult:
     loaded: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    changes_recorded: list[str] = field(default_factory=list)
 
 
 def _reference_rows(source, pair: CapturePair, set_numbers: list[int]) -> dict[str, list[dict]]:
@@ -80,6 +86,27 @@ def load_capture(writer: ReferenceWriter, storage_client, pair: CapturePair, min
     return LOADED
 
 
+def record_changes(writer: ReferenceWriter, storage_client, pairs: list[CapturePair], min_set: int,
+                   recorded: set[str], result: RunResult) -> None:
+    """Write a capture_changes row for each client capture that doesn't have one yet."""
+    for pair in pairs:
+        capture = pair.data
+        if capture.object_name in recorded:
+            continue
+        try:
+            row = change_row(capture, storage_client, min_set)
+        except Exception:
+            logger.exception("couldn't compare %s with the build before it", capture.object_name)
+            continue
+        if row is None:
+            continue
+        writer.append(CAPTURE_CHANGES_TABLE, [row])
+        recorded.add(capture.object_name)
+        result.changes_recorded.append(capture.object_name)
+        logger.info("%s: new patch %s, data changed %s (%s)", capture.object_name, row["new_patch"],
+                    row["data_changed"], row["origin"])
+
+
 def load_snapshots(
     storage_client,
     bigquery_client,
@@ -97,10 +124,12 @@ def load_snapshots(
             ", ".join(f"{name} ({channel})" for name, channel in sorted(partial)),
         )
     recorded = writer.recorded_captures()
+    changes_recorded = writer.recorded_changes()
 
     result = RunResult()
     for channel in channels:
-        for pair in list_capture_pairs(storage_client, bucket, channel):
+        pairs = list_capture_pairs(storage_client, bucket, channel)
+        for pair in pairs:
             name = pair.data.object_name
             if (name, pair.data.channel) in recorded:
                 continue
@@ -112,6 +141,7 @@ def load_snapshots(
                 continue
             (result.loaded if outcome == LOADED else result.skipped).append(name)
             logger.info("%s: %s", outcome, name)
+        record_changes(writer, storage_client, pairs, min_set, changes_recorded, result)
 
     logger.info(
         "loaded %d, skipped %d, failed %d capture(s)",
