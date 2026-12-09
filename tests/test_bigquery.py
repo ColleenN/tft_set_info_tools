@@ -6,6 +6,7 @@ import pytest
 bigquery = pytest.importorskip("google.cloud.bigquery")
 
 from tft_set_info_tools.loaders.cdragon.bigquery import (  # noqa: E402
+    CAPTURE_CHANGE_DETAILS_TABLE,
     CAPTURE_CHANGES_TABLE,
     LOADED,
     LOADED_CAPTURES_TABLE,
@@ -66,7 +67,7 @@ def test_ensure_tables_creates_every_table_with_its_schema():
     ReferenceWriter(client, "ref").ensure_tables()
 
     by_id = {table.table_id: table for table in client.created}
-    assert set(by_id) == {*REFERENCE_TABLES, LOADED_CAPTURES_TABLE, CAPTURE_CHANGES_TABLE}
+    assert set(by_id) == {*REFERENCE_TABLES, LOADED_CAPTURES_TABLE, CAPTURE_CHANGES_TABLE, CAPTURE_CHANGE_DETAILS_TABLE}
     units = {field.name: field.field_type for field in by_id["units"].schema}
     assert units["stats"] == "JSON"
     assert units["captured_at"] == "TIMESTAMP"
@@ -88,6 +89,14 @@ def test_recorded_captures_are_keyed_by_object_and_channel():
 def test_recorded_changes_are_keyed_by_object():
     client = FakeClient({"FROM `proj.ref.capture_changes`": [{"source_object": "a"}, {"source_object": "b"}]})
     assert ReferenceWriter(client, "ref").recorded_changes() == {"a", "b"}
+
+
+def test_remove_partial_changes_deletes_details_without_a_summary_row():
+    client = FakeClient()
+    ReferenceWriter(client, "ref").remove_partial_changes()
+    [sql] = client.queries
+    assert sql.startswith("DELETE FROM `proj.ref.capture_change_details`")
+    assert "`proj.ref.capture_changes`" in sql
 
 
 def test_remove_partial_loads_deletes_only_when_some_exist():
