@@ -51,7 +51,10 @@ class FakeBlob:
     def __init__(self, bucket, name):
         self.bucket = bucket
         self.name = name
-        self.metadata = None
+        self.metadata = bucket.metadata.get(name)
+
+    def download_as_bytes(self):
+        return self.bucket.objects[self.name]
 
     @property
     def generation(self):
@@ -104,6 +107,9 @@ class FakeBucket:
 
     def get_blob(self, name):
         return FakeBlob(self, name) if name in self.objects else None
+
+    def list_blobs(self, prefix=""):
+        return [FakeBlob(self, n) for n in sorted(self.objects) if n.startswith(prefix)]
 
 
 class FakeStorage:
@@ -305,12 +311,20 @@ def test_archive_converts_the_build_into_a_capture_for_the_loader(convertible_ht
         "channel": "live",
         "cdragon-version": "19.1.6086653+rls-19.1.0.6086653",
         "cdragon-status": "2026-12-08T07:00:00Z done",
+        "new-patch": "true",
+        "data-changed": "false",
+        "change-count": "0",
+        "compared-with": "",
+        "changes": "gs://builds/live/19.1/6086653/changes.json",
     }
     data = json.loads(gzip.decompress(captures.objects[name]))
     assert data["build"] == "rls-19.1.0.6086653"
     assert {i["apiName"]: i["tags"] for i in data["items"]}["DA_Deathblade"] == ["{7ea41d13}"]
     record = json.loads(storage.buckets["builds"].objects["live/19.1/6086653/release.json"])
     assert record["capture"] == f"gs://metadata/{name}"
+    assert record["changes"] == {"new_patch": True, "data_changed": False, "count": 0}
+    builds = storage.buckets["builds"]
+    assert builds.order.index("live/19.1/6086653/changes.json") < builds.order.index("live/19.1/6086653/release.json")
 
 
 def test_archive_without_a_capture_destination_converts_nothing(http):
@@ -370,3 +384,66 @@ def test_a_failed_build_releases_its_lock_for_the_next_run(http):
     with pytest.raises(ArchiveError, match="6086653"):
         archive(storage, "builds", ["live-NA1"], b"\0" * 32, http_client=http, **NO_SLEEP)
     assert not any(name.endswith("archive.lock") for name in storage.buckets["builds"].objects)
+
+
+CLIENT_CAPTURES = CaptureDestination("metadata", "snapshots/cdragon/client")
+
+
+def _archive_revision(storage, http, revision, release_id):
+    http.state["payloads"] = {"live-NA1": release_payload(revision=revision, release_id=release_id)}
+    archive(storage, "builds", ["live-NA1"], KEY, http_client=http, capture=CLIENT_CAPTURES)
+    return json.loads(storage.buckets["builds"].objects[f"live/19.1/{revision}/changes.json"])
+
+
+def _edit_capture(storage, name, edit, metadata=None):
+    import gzip
+
+    captures = storage.buckets["metadata"]
+    data = json.loads(gzip.decompress(captures.objects[name]))
+    edit(data)
+    captures.objects[name] = gzip.compress(json.dumps(data).encode())
+    captures.metadata[name] |= metadata or {}
+
+
+def test_a_rebuild_with_the_same_data_is_no_change(convertible_http):
+    storage = FakeStorage()
+    with time_machine.travel(NOW, tick=False):
+        _archive_revision(storage, convertible_http, "6086653", "8A6FDD6373DF104C")
+    with time_machine.travel("2026-12-09T07:00:00+00:00", tick=False):
+        record = _archive_revision(storage, convertible_http, "6090000", "9999999999999999")
+    assert record["new_patch"] is False
+    assert record["data_changed"] is False
+    assert record["compared_with"]["revision"] == 6086653
+    assert record["version_sets"] == ["live-NA1"]
+    name = "snapshots/cdragon/client/20261209T070000Z_en_us.json.gz"
+    assert storage.buckets["metadata"].metadata[name]["compared-with"] == "19.1.6086653+rls-19.1.0.6086653"
+
+
+def test_a_rebuild_that_changes_a_unit_is_a_change(convertible_http):
+    storage = FakeStorage()
+    with time_machine.travel(NOW, tick=False):
+        _archive_revision(storage, convertible_http, "6086653", "8A6FDD6373DF104C")
+
+    def nerf(data):
+        champion = data["setData"][0]["champions"][0]
+        champion["cost"] = (champion["cost"] or 0) + 1
+
+    _edit_capture(storage, "snapshots/cdragon/client/20261208T070000Z_en_us.json.gz", nerf)
+    with time_machine.travel("2026-12-09T07:00:00+00:00", tick=False):
+        record = _archive_revision(storage, convertible_http, "6090000", "9999999999999999")
+    assert record["data_changed"] is True
+    assert [c["field"] for c in record["changes"]] == ["cost"]
+    name = "snapshots/cdragon/client/20261209T070000Z_en_us.json.gz"
+    assert storage.buckets["metadata"].metadata[name]["data-changed"] == "true"
+
+
+def test_a_build_after_another_patch_is_a_new_patch(convertible_http):
+    storage = FakeStorage()
+    with time_machine.travel(NOW, tick=False):
+        _archive_revision(storage, convertible_http, "6086653", "8A6FDD6373DF104C")
+    _edit_capture(storage, "snapshots/cdragon/client/20261208T070000Z_en_us.json.gz", lambda data: None,
+                  {"cdragon-version": "19.0.6086653+rls-19.0.0.6086653"})
+    with time_machine.travel("2026-12-09T07:00:00+00:00", tick=False):
+        record = _archive_revision(storage, convertible_http, "6090000", "9999999999999999")
+    assert record["new_patch"] is True
+    assert record["data_changed"] is False

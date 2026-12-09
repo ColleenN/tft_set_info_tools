@@ -5,7 +5,8 @@ A build is archived under ``<channel>/<patch>/<revision>/`` with a
 complete and gets skipped. Every version set is checked, so a build is
 archived from whichever region it reaches first, and an ``archive.lock``
 object keeps overlapping runs from archiving the same build twice. Given a capture destination, the extract is also
-converted to a CDragon-shaped capture there, for the reference table loader.
+converted to a CDragon-shaped capture there, for the reference table loader, and compared with the channel's previous
+capture: the differences go in ``changes.json`` beside ``release.json``, and a summary on the capture's metadata.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from dataclasses import asdict, dataclass, field
 import time
 from datetime import datetime, timedelta, timezone
 
+from tft_set_info_tools.riotcdn.changes import CHANGES, change_metadata, compare_with_previous
 from tft_set_info_tools.riotcdn.manifest import parse_manifest
 from tft_set_info_tools.riotcdn.remote import BundleFetcher, ManifestOpener, cdn_from_manifest_url
 
@@ -194,22 +196,40 @@ class CaptureDestination:
 
 
 def upload_capture(release: Release, folder: str, storage_client, destination: CaptureDestination,
-                   set_number: int) -> str:
-    """Convert the extract in folder and upload the capture, with its metadata on the object; returns its name."""
+                   set_number: int, archive_bucket, version_sets: list[str]) -> tuple[str, dict]:
+    """Convert the extract in folder and upload the capture, with its metadata on the object.
+
+    The change record is written to the archive bucket first, so anything
+    reacting to the new capture can read it. Returns the capture's name and
+    the change record.
+    """
+    import gzip
+
     from tft_set_info_tools.unreal.upload import convert
 
     if not release.stream:
         raise ValueError(f"{release.version_set}'s release has no Stream, so its build can't be named")
+    capture_bucket = storage_client.bucket(destination.bucket)
     with tempfile.TemporaryDirectory() as output:
         summary = convert([folder], f"{release.stream}.{release.revision}", output, set_number=set_number,
                           channel=release.channel, source=release.manifest_url)
+        path = os.path.join(output, summary["file"])
+        with open(path, "rb") as f:
+            data = json.loads(gzip.decompress(f.read()))
+        record = compare_with_previous(data, set_number, release.channel, release.patch, int(release.revision),
+                                       capture_bucket, destination.folder)
+        record["version_sets"] = version_sets
+        record_name = f"{release.prefix}/{CHANGES}"
+        archive_bucket.blob(record_name).upload_from_string(json.dumps(record, indent=1, ensure_ascii=False),
+                                                            content_type="application/json")
         name = f"{destination.folder.rstrip('/')}/{summary['file']}"
         metadata = {k: summary[k] for k in ("mirror-target", "source-url", "captured-at", "sha256", "size-bytes",
                                             "channel", "cdragon-version", "cdragon-status")}
-        blob = storage_client.bucket(destination.bucket).blob(name)
+        metadata |= change_metadata(record, f"gs://{archive_bucket.name}/{record_name}")
+        blob = capture_bucket.blob(name)
         blob.metadata = metadata
-        blob.upload_from_filename(os.path.join(output, summary["file"]), content_type="application/gzip")
-    return name
+        blob.upload_from_filename(path, content_type="application/gzip")
+    return name, record
 
 
 @dataclass
@@ -269,7 +289,8 @@ def archive_release(release: Release, version_sets: list[str], bucket, storage_c
     with tempfile.TemporaryDirectory(dir=work_dir) as folder:
         counts = extract_release(release, fetcher, aes_key, folder, default_selections(set_number))
         uploaded = upload_tree(bucket, folder, release.prefix)
-        capture_name = upload_capture(release, folder, storage_client, capture, set_number) if capture else None
+        capture_name, changes = (upload_capture(release, folder, storage_client, capture, set_number, bucket,
+                                                version_sets) if capture else (None, None))
     record = {
         **asdict(release),
         "set_number": set_number,
@@ -279,6 +300,8 @@ def archive_release(release: Release, version_sets: list[str], bucket, storage_c
         "uploaded_files": uploaded,
         "requests": fetcher.requests,
         "capture": f"gs://{capture.bucket}/{capture_name}" if capture else None,
+        "changes": {k: changes[k] for k in ("new_patch", "data_changed")} | {"count": len(changes["changes"])}
+        if changes else None,
     }
     bucket.blob(f"{release.prefix}/{MARKER}").upload_from_string(json.dumps(record, indent=1),
                                                                content_type="application/json")
