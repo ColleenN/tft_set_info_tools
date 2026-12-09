@@ -6,7 +6,12 @@ only appended to: a new capture adds a full copy of its sets' rows.
 
 A capture counts as loaded on a channel once it has a row for that channel
 in loaded_captures, which is written after all of its reference rows. The
-same object can be loaded under more than one channel. A run that dies
+same object can be loaded under more than one channel.
+
+capture_changes has one row per client capture: whether it's a new patch
+and whether it changed the game data (see ``loaders.cdragon.changes``). It's
+written separately from loaded_captures, so captures loaded before it existed
+get a row too. A run that dies
 partway through a capture leaves rows with no loaded_captures entry;
 remove_partial_loads() deletes those before the capture is loaded again.
 """
@@ -41,6 +46,21 @@ LOADED_CAPTURES_COLUMNS = {
     "loaded_at": "TIMESTAMP",
 }
 
+CAPTURE_CHANGES_TABLE = "capture_changes"
+CAPTURE_CHANGES_COLUMNS = {
+    "source_object": "STRING",
+    "channel": "STRING",
+    "cdragon_version": "STRING",
+    "patch": "STRING",
+    "revision": "INT64",
+    "new_patch": "BOOL",
+    "data_changed": "BOOL",
+    "change_count": "INT64",
+    "compared_with": "STRING",
+    "origin": "STRING",
+    "recorded_at": "TIMESTAMP",
+}
+
 LOADED = "loaded"
 SKIPPED = "skipped"
 
@@ -48,6 +68,8 @@ SKIPPED = "skipped"
 def table_columns(name: str) -> dict[str, str]:
     if name == LOADED_CAPTURES_TABLE:
         return LOADED_CAPTURES_COLUMNS
+    if name == CAPTURE_CHANGES_TABLE:
+        return CAPTURE_CHANGES_COLUMNS
     return {**VERSION_COLUMNS, **REFERENCE_TABLES[name].columns}
 
 
@@ -55,7 +77,7 @@ class ReferenceWriter(TableWriter):
     """Writes to the reference tables and loaded_captures in one dataset."""
 
     def ensure_tables(self) -> None:
-        for name in [*REFERENCE_TABLES, LOADED_CAPTURES_TABLE]:
+        for name in [*REFERENCE_TABLES, LOADED_CAPTURES_TABLE, CAPTURE_CHANGES_TABLE]:
             self.ensure_table(name, table_columns(name))
 
     def recorded_captures(self) -> set[tuple[str, str]]:
@@ -64,6 +86,11 @@ class ReferenceWriter(TableWriter):
             f"SELECT DISTINCT source_object, channel FROM `{self.table_id(LOADED_CAPTURES_TABLE)}`"
         )
         return {(row["source_object"], row["channel"]) for row in rows}
+
+    def recorded_changes(self) -> set[str]:
+        """Source objects that already have a capture_changes row."""
+        rows = self.query(f"SELECT DISTINCT source_object FROM `{self.table_id(CAPTURE_CHANGES_TABLE)}`")
+        return {row["source_object"] for row in rows}
 
     def remove_partial_loads(self) -> set[tuple[str, str]]:
         """Delete rows from captures that never reached loaded_captures on their channel.

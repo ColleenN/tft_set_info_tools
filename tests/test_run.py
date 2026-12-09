@@ -1,3 +1,4 @@
+import copy
 import gzip
 import json
 
@@ -81,6 +82,12 @@ class FakeStorage:
         class FakeBucket:
             def get_blob(self, name):
                 return blobs.get(name)
+
+            def blob(self, name):
+                return blobs[name]
+
+            def list_blobs(self, prefix=""):
+                return [blob for name, blob in blobs.items() if name.startswith(prefix)]
 
         return FakeBucket()
 
@@ -207,3 +214,90 @@ def test_a_folder_loads_again_under_an_overriding_channel():
     assert result.loaded == [blob.name]
     assert {row["channel"] for row in loads_by_table(bigquery)["units"]} == {"live"}
     assert [row["channel"] for row in loads_by_table(bigquery)["loaded_captures"]] == ["live"]
+
+
+def client_version(revision, patch="16.1"):
+    return f"{patch}.{revision}+rls-{patch}.0.{revision}"
+
+
+def client_blob(stamp, revision, payload=PAYLOAD, **metadata):
+    return FakeBlob(
+        f"snapshots/cdragon/client/{stamp}_en_us.json.gz",
+        payload,
+        {"channel": "live", "cdragon-version": client_version(revision),
+         **{k.replace("_", "-"): v for k, v in metadata.items()}},
+    )
+
+
+def with_zilean_cost(cost):
+    payload = copy.deepcopy(PAYLOAD)
+    for entry in payload["setData"]:
+        entry["champions"][0]["cost"] = cost
+    return payload
+
+
+def change_rows(bigquery):
+    return {row["source_object"]: row for row in loads_by_table(bigquery).get("capture_changes", [])}
+
+
+def test_a_client_capture_takes_its_change_flags_from_its_metadata():
+    blob = client_blob("20261209T020336Z", 6110175, new_patch="false", data_changed="true", change_count="3",
+                       compared_with=client_version(6086653))
+    blob.download_as_bytes = None
+
+    result, bigquery = run(FakeStorage([blob]), channels=("client",))
+
+    row = change_rows(bigquery)[blob.name]
+    assert row["channel"] == "live"
+    assert (row["patch"], row["revision"]) == ("16.1", 6110175)
+    assert (row["new_patch"], row["data_changed"], row["change_count"]) == (False, True, 3)
+    assert row["compared_with"] == client_version(6086653)
+    assert row["origin"] == "metadata"
+    assert result.changes_recorded == [blob.name]
+
+
+def test_a_client_capture_without_flags_is_compared_with_the_build_before_it():
+    first = client_blob("20261208T104030Z", 6086653)
+    same = client_blob("20261208T174324Z", 6090000)
+    changed = client_blob("20261209T020336Z", 6110175, payload=with_zilean_cost(3))
+
+    _, bigquery = run(FakeStorage([first, same, changed]), channels=("client",))
+
+    rows = change_rows(bigquery)
+    assert (rows[first.name]["new_patch"], rows[first.name]["compared_with"]) == (True, None)
+    assert (rows[same.name]["new_patch"], rows[same.name]["data_changed"]) == (False, False)
+    assert rows[changed.name]["data_changed"] is True
+    assert rows[changed.name]["change_count"] == 1
+    assert rows[changed.name]["compared_with"] == client_version(6090000)
+    assert {row["origin"] for row in rows.values()} == {"computed"}
+
+
+def test_captures_loaded_before_still_get_change_rows_once():
+    loaded = client_blob("20261208T104030Z", 6086653)
+    noted = client_blob("20261209T020336Z", 6110175)
+    bigquery = FakeBigQuery({
+        "FROM `proj.ref.loaded_captures`": [{"source_object": loaded.name, "channel": "live"},
+                                           {"source_object": noted.name, "channel": "live"}],
+        "FROM `proj.ref.capture_changes`": [{"source_object": noted.name}],
+    })
+
+    result, bigquery = run(FakeStorage([loaded, noted]), bigquery, channels=("client",))
+
+    assert result.loaded == []
+    assert list(change_rows(bigquery)) == [loaded.name]
+
+
+def test_community_dragon_captures_get_no_change_row():
+    result, bigquery = run(FakeStorage([data_blob("20261116T000000Z")]))
+    assert result.changes_recorded == []
+    assert "capture_changes" not in loads_by_table(bigquery)
+
+
+def test_a_capture_that_cant_be_compared_is_left_for_the_next_run():
+    broken = client_blob("20261208T104030Z", 6086653, payload={"not": "cdragon"})
+    good = client_blob("20261209T020336Z", 6110175)
+
+    result, bigquery = run(FakeStorage([broken, good]), channels=("client",))
+
+    assert result.failed == [broken.name]
+    assert list(change_rows(bigquery)) == [good.name]

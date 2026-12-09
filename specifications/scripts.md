@@ -35,6 +35,7 @@ Each run loads every capture under `snapshots/cdragon/<channel>/` that isn't in 
 
 - A capture whose CDragon status wasn't `done` is recorded as skipped. Captures saved before the mirror recorded a status are loaded with a NULL `cdragon_status`.
 - A capture that fails is retried on the next run; the command exits with an error after trying the rest. Rows left by a capture that failed partway are deleted before it's loaded again.
+- Each client build capture (a `cdragon_version` like `19.1.6110175+rls-19.1.0.6110175`) also gets one row in `capture_changes`: `new_patch` and `data_changed`, plus `patch`, `revision`, `change_count` and `compared_with`. They come from the capture's `new-patch` / `data-changed` metadata when the build archive set them (`origin` = `metadata`), otherwise from the same comparison against the folder's earlier captures (`computed`). Captures loaded in earlier runs get their row too. One that can't be compared is logged and tried again next run.
 - Credentials come from application default credentials; `TFT_GCP_PROJECT` sets the project if needed.
 
 Each option falls back to an environment variable, so the job can keep its settings in a file passed with `--env-file`:
