@@ -1,0 +1,350 @@
+trait_api_name,min_units,stat,scope,note
+DA_ARCANIST19,2,ap,team,Team AP
+DA_ARCANIST19,2,ap,trait_units,Arcanists gain more AP
+DA_ARCANIST19,4,ap,team,Team AP
+DA_ARCANIST19,4,ap,trait_units,Arcanists gain more AP
+DA_ARCANIST19,6,ap,team,Team AP
+DA_ARCANIST19,6,ap,trait_units,Arcanists gain more AP
+DA_BODYGUARD19,2,armor,team,Team Armor while a Bodyguard lives
+DA_BODYGUARD19,2,magic_resist,team,Team MR while a Bodyguard lives
+DA_BODYGUARD19,2,armor,trait_units,Bodyguards gain more Armor
+DA_BODYGUARD19,2,magic_resist,trait_units,Bodyguards gain more MR
+DA_BODYGUARD19,4,armor,team,Team Armor while a Bodyguard lives
+DA_BODYGUARD19,4,magic_resist,team,Team MR while a Bodyguard lives
+DA_BODYGUARD19,4,armor,trait_units,Bodyguards gain more Armor
+DA_BODYGUARD19,4,magic_resist,trait_units,Bodyguards gain more MR
+DA_BODYGUARD19,6,armor,team,Team Armor while a Bodyguard lives
+DA_BODYGUARD19,6,magic_resist,team,Team MR while a Bodyguard lives
+DA_BODYGUARD19,6,armor,trait_units,Bodyguards gain more Armor
+DA_BODYGUARD19,6,magic_resist,trait_units,Bodyguards gain more MR
+DA_CHOREOGRAPHER19,2,health,allies,Shield for allies starting in the front 2 rows
+DA_CHOREOGRAPHER19,2,damage_amp,allies,Damage Amp for allies in the back rows
+DA_CHOREOGRAPHER19,2,health,trait_units,Choreographers' Shield doubled
+DA_CHOREOGRAPHER19,2,damage_amp,trait_units,Choreographers' Damage Amp doubled
+DA_CHOREOGRAPHER19,3,health,allies,Shield for allies starting in the front 2 rows
+DA_CHOREOGRAPHER19,3,damage_amp,allies,Damage Amp for allies in the back rows
+DA_CHOREOGRAPHER19,3,health,trait_units,Choreographers' Shield doubled
+DA_CHOREOGRAPHER19,3,damage_amp,trait_units,Choreographers' Damage Amp doubled
+DA_CHOREOGRAPHER19,4,health,allies,Shield for allies starting in the front 2 rows
+DA_CHOREOGRAPHER19,4,damage_amp,allies,Damage Amp for allies in the back rows
+DA_CHOREOGRAPHER19,4,health,trait_units,Choreographers' Shield doubled
+DA_CHOREOGRAPHER19,4,damage_amp,trait_units,Choreographers' Damage Amp doubled
+DA_CHOREOGRAPHER19,5,health,allies,Shield for allies starting in the front 2 rows
+DA_CHOREOGRAPHER19,5,damage_amp,allies,Damage Amp for allies in the back rows
+DA_CHOREOGRAPHER19,5,health,trait_units,Choreographers' Shield doubled
+DA_CHOREOGRAPHER19,5,damage_amp,trait_units,Choreographers' Damage Amp doubled
+DA_COLLAB19,3,ad,trait_units,Inspired Collab champions gain AD
+DA_COLLAB19,3,ap,trait_units,Inspired Collab champions gain AP
+DA_COLLAB19,3,,,Inspirations grant copies of Collab champions
+DA_COLLAB19,5,ad,trait_units,Inspired Collab champions gain AD
+DA_COLLAB19,5,ap,trait_units,Inspired Collab champions gain AP
+DA_COLLAB19,5,,,Inspirations grant copies of Collab champions
+DA_DEMONVISION19,3,health,allies,"Summons the Infernal Idol, scaling with Rock star levels"
+DA_DEMONVISION19,4,health,allies,"Summons the Infernal Idol, scaling with Rock star levels"
+DA_DEMONVISION19,4,health,allies,Idol heals for part of Rock champions' damage
+DA_DEMONVISION19,5,health,allies,"Summons the Infernal Idol, scaling with Rock star levels"
+DA_DEMONVISION19,5,health,allies,Idol heals for part of Rock champions' damage
+DA_DEMONVISION19,5,damage_amp,allies,Idol fires a blast on cast
+DA_DEMONVISION19,7,health,allies,"Summons the Infernal Idol, scaling with Rock star levels"
+DA_DEMONVISION19,7,health,allies,Idol heals for part of Rock champions' damage
+DA_DEMONVISION19,7,damage_amp,allies,Idol fires a blast on cast
+DA_DEMONVISION19,7,damage_amp,trait_units,Bolts repeat part of Rock champions' damage
+DA_EDM19,2,damage_amp,trait_units,Upgraded EDM Abilities
+DA_ENCORE19,2,damage_amp,trait_units,Extra projectile at reduced effectiveness
+DA_ENCORE19,4,damage_amp,trait_units,Extra projectile at reduced effectiveness
+DA_FRONTMAN19,2,health,team,Team Health
+DA_FRONTMAN19,2,health,trait_units,"Frontmen gain more Health, rising after their first cast"
+DA_FRONTMAN19,4,health,team,Team Health
+DA_FRONTMAN19,4,health,trait_units,"Frontmen gain more Health, rising after their first cast"
+DA_FRONTMAN19,6,health,team,Team Health
+DA_FRONTMAN19,6,health,trait_units,"Frontmen gain more Health, rising after their first cast"
+DA_GLITTERBOMB19,2,health,trait_units,Hyperpop champions gain Health
+DA_GLITTERBOMB19,2,attack_speed,trait_units,Hyperpop champions gain Attack Speed
+DA_GLITTERBOMB19,2,,,Hype levels grant rewards
+DA_GLITTERBOMB19,3,health,trait_units,Hyperpop champions gain Health
+DA_GLITTERBOMB19,3,attack_speed,trait_units,Hyperpop champions gain Attack Speed
+DA_GLITTERBOMB19,3,,,Hype levels grant rewards
+DA_GLITTERBOMB19,3,,,Hype multiplier
+DA_GLITTERBOMB19,4,health,trait_units,Hyperpop champions gain Health
+DA_GLITTERBOMB19,4,attack_speed,trait_units,Hyperpop champions gain Attack Speed
+DA_GLITTERBOMB19,4,,,Hype levels grant rewards
+DA_GLITTERBOMB19,4,,,Hype multiplier
+DA_GLITTERBOMB19,5,health,trait_units,Hyperpop champions gain Health
+DA_GLITTERBOMB19,5,attack_speed,trait_units,Hyperpop champions gain Attack Speed
+DA_GLITTERBOMB19,5,,,Hype levels grant rewards
+DA_GLITTERBOMB19,5,,,Hype multiplier
+DA_HEARTSTEEL19,1,health,team,Sett: team Health
+DA_HEARTSTEEL19,1,ad,team,Kayn: team AD
+DA_HEARTSTEEL19,1,crit_chance,team,Ezreal: team Crit Chance
+DA_HEARTSTEEL19,1,armor,team,K'Sante: team Armor
+DA_HEARTSTEEL19,1,magic_resist,team,K'Sante: team MR
+DA_HEARTSTEEL19,1,ap,team,Alune: team AP
+DA_HEARTSTEEL19,1,omnivamp,team,Yone: team Omnivamp
+DA_HEARTSTEEL19,1,attack_speed,team,Aphelios: team Attack Speed
+DA_HEARTSTEEL19,1,durability,team,Emblem: team Durability
+DA_HEARTSTEEL19,1,health,team,Sona: team Healing and Shielding
+DA_HEARTSTEEL19,3,health,team,Sett: team Health
+DA_HEARTSTEEL19,3,ad,team,Kayn: team AD
+DA_HEARTSTEEL19,3,crit_chance,team,Ezreal: team Crit Chance
+DA_HEARTSTEEL19,3,armor,team,K'Sante: team Armor
+DA_HEARTSTEEL19,3,magic_resist,team,K'Sante: team MR
+DA_HEARTSTEEL19,3,ap,team,Alune: team AP
+DA_HEARTSTEEL19,3,omnivamp,team,Yone: team Omnivamp
+DA_HEARTSTEEL19,3,attack_speed,team,Aphelios: team Attack Speed
+DA_HEARTSTEEL19,3,durability,team,Emblem: team Durability
+DA_HEARTSTEEL19,3,health,team,Sona: team Healing and Shielding
+DA_HEARTSTEEL19,3,damage_amp,trait_units,First Bias empowers a member's Ability
+DA_HEARTSTEEL19,5,health,team,Sett: team Health
+DA_HEARTSTEEL19,5,ad,team,Kayn: team AD
+DA_HEARTSTEEL19,5,crit_chance,team,Ezreal: team Crit Chance
+DA_HEARTSTEEL19,5,armor,team,K'Sante: team Armor
+DA_HEARTSTEEL19,5,magic_resist,team,K'Sante: team MR
+DA_HEARTSTEEL19,5,ap,team,Alune: team AP
+DA_HEARTSTEEL19,5,omnivamp,team,Yone: team Omnivamp
+DA_HEARTSTEEL19,5,attack_speed,team,Aphelios: team Attack Speed
+DA_HEARTSTEEL19,5,durability,team,Emblem: team Durability
+DA_HEARTSTEEL19,5,health,team,Sona: team Healing and Shielding
+DA_HEARTSTEEL19,5,damage_amp,trait_units,First Bias empowers a member's Ability
+DA_HEARTSTEEL19,5,damage_amp,trait_units,Second Bias
+DA_HEARTSTEEL19,7,health,team,Sett: team Health
+DA_HEARTSTEEL19,7,ad,team,Kayn: team AD
+DA_HEARTSTEEL19,7,crit_chance,team,Ezreal: team Crit Chance
+DA_HEARTSTEEL19,7,armor,team,K'Sante: team Armor
+DA_HEARTSTEEL19,7,magic_resist,team,K'Sante: team MR
+DA_HEARTSTEEL19,7,ap,team,Alune: team AP
+DA_HEARTSTEEL19,7,omnivamp,team,Yone: team Omnivamp
+DA_HEARTSTEEL19,7,attack_speed,team,Aphelios: team Attack Speed
+DA_HEARTSTEEL19,7,durability,team,Emblem: team Durability
+DA_HEARTSTEEL19,7,health,team,Sona: team Healing and Shielding
+DA_HEARTSTEEL19,7,damage_amp,trait_units,First Bias empowers a member's Ability
+DA_HEARTSTEEL19,7,damage_amp,trait_units,Second Bias
+DA_HEARTSTEEL19,7,health,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,ad,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,crit_chance,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,armor,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,magic_resist,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,ap,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,omnivamp,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,attack_speed,trait_units,Members gain more of the active bonuses
+DA_HEARTSTEEL19,7,durability,trait_units,Members gain more of the active bonuses
+DA_HEAVENSCALE19,2,ad,trait_units,AD per player level
+DA_HEAVENSCALE19,2,ap,trait_units,AP per player level
+DA_HEAVENSCALE19,2,armor,trait_units,Armor per player level
+DA_HEAVENSCALE19,2,magic_resist,trait_units,MR per player level
+DA_HEAVENSCALE19,3,ad,trait_units,AD per player level
+DA_HEAVENSCALE19,3,ap,trait_units,AP per player level
+DA_HEAVENSCALE19,3,armor,trait_units,Armor per player level
+DA_HEAVENSCALE19,3,magic_resist,trait_units,MR per player level
+DA_HEAVENSCALE19,3,health,trait_units,Health per player level
+DA_HEAVENSCALE19,4,ad,trait_units,AD per player level
+DA_HEAVENSCALE19,4,ap,trait_units,AP per player level
+DA_HEAVENSCALE19,4,armor,trait_units,Armor per player level
+DA_HEAVENSCALE19,4,magic_resist,trait_units,MR per player level
+DA_HEAVENSCALE19,4,health,trait_units,Health per player level
+DA_HEAVENSCALE19,4,,,Choice of Scrolls; one opens a path to level 11
+DA_HITMAKER19,2,ad,trait_units,Hitmakers gain AD; Big Shots gain more
+DA_HITMAKER19,4,ad,trait_units,Hitmakers gain AD; Big Shots gain more
+DA_ILLBEATS19,2,health,trait_units,Mixed Health
+DA_ILLBEATS19,2,ad,trait_units,Mixed AD
+DA_ILLBEATS19,2,ap,trait_units,Mixed AP
+DA_ILLBEATS19,2,health,team,Team gains part of the mix
+DA_ILLBEATS19,2,ad,team,Team gains part of the mix
+DA_ILLBEATS19,2,ap,team,Team gains part of the mix
+DA_ILLBEATS19,2,,,Gold chance on kill
+DA_ILLBEATS19,3,health,trait_units,Mixed Health
+DA_ILLBEATS19,3,ad,trait_units,Mixed AD
+DA_ILLBEATS19,3,ap,trait_units,Mixed AP
+DA_ILLBEATS19,3,health,team,Team gains part of the mix
+DA_ILLBEATS19,3,ad,team,Team gains part of the mix
+DA_ILLBEATS19,3,ap,team,Team gains part of the mix
+DA_ILLBEATS19,3,,,Gold chance on kill
+DA_ILLBEATS19,4,health,trait_units,Mixed Health
+DA_ILLBEATS19,4,ad,trait_units,Mixed AD
+DA_ILLBEATS19,4,ap,trait_units,Mixed AP
+DA_ILLBEATS19,4,health,team,Team gains part of the mix
+DA_ILLBEATS19,4,ad,team,Team gains part of the mix
+DA_ILLBEATS19,4,ap,team,Team gains part of the mix
+DA_ILLBEATS19,4,,,Gold chance on kill
+DA_IONICSPARK19,3,health,trait_units,Members gain Health
+DA_IONICSPARK19,3,health,trait_units,Letters restore Health
+DA_IONICSPARK19,3,attack_speed,trait_units,Letters grant Attack Speed
+DA_IONICSPARK19,5,health,trait_units,Members gain Health
+DA_IONICSPARK19,5,health,trait_units,Letters restore Health
+DA_IONICSPARK19,5,attack_speed,trait_units,Letters grant Attack Speed
+DA_IONICSPARK19,5,ad,trait_units,Personalized gifts grant AD or AP
+DA_IONICSPARK19,5,ap,trait_units,Personalized gifts grant AD or AP
+DA_IONICSPARK19,7,health,trait_units,Members gain Health
+DA_IONICSPARK19,7,health,trait_units,Letters restore Health
+DA_IONICSPARK19,7,attack_speed,trait_units,Letters grant Attack Speed
+DA_IONICSPARK19,7,ad,trait_units,Personalized gifts grant AD or AP
+DA_IONICSPARK19,7,ap,trait_units,Personalized gifts grant AD or AP
+DA_IONICSPARK19,7,,,Gold and a consumable every 2 player combats
+DA_IONICSPARK19,10,health,trait_units,Members gain Health
+DA_IONICSPARK19,10,health,trait_units,Letters restore Health
+DA_IONICSPARK19,10,attack_speed,trait_units,Letters grant Attack Speed
+DA_IONICSPARK19,10,ad,trait_units,Personalized gifts grant AD or AP
+DA_IONICSPARK19,10,ap,trait_units,Personalized gifts grant AD or AP
+DA_IONICSPARK19,10,,,Gold and a consumable every 2 player combats
+DA_IONICSPARK19,10,,,Fans rush the stage
+DA_JAZZ19,2,health,team,Team Health per active non-unique trait
+DA_JAZZ19,2,damage_amp,team,Team Damage Amp per active non-unique trait
+DA_JAZZ19,3,health,team,Team Health per active non-unique trait
+DA_JAZZ19,3,damage_amp,team,Team Damage Amp per active non-unique trait
+DA_JAZZ19,4,health,team,Team Health per active non-unique trait
+DA_JAZZ19,4,damage_amp,team,Team Damage Amp per active non-unique trait
+DA_JUGGERNAUT19,2,durability,trait_units,Durability rising with missing Health
+DA_JUGGERNAUT19,4,durability,trait_units,Durability rising with missing Health
+DA_JUGGERNAUT19,6,durability,trait_units,Durability rising with missing Health
+DA_KDA19,3,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,5,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,5,health,trait_units,DRUM GO DUM: max Health Shield
+DA_KDA19,7,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,7,health,trait_units,DRUM GO DUM: max Health Shield
+DA_KDA19,7,attack_speed,trait_units,VILLAIN: decaying Attack Speed
+DA_KDA19,10,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,10,health,trait_units,DRUM GO DUM: max Health Shield
+DA_KDA19,10,attack_speed,trait_units,VILLAIN: decaying Attack Speed
+DA_KDA19,10,mana,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,10,health,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,10,attack_speed,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,13,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,13,health,trait_units,DRUM GO DUM: max Health Shield
+DA_KDA19,13,attack_speed,trait_units,VILLAIN: decaying Attack Speed
+DA_KDA19,13,mana,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,13,health,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,13,attack_speed,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,13,durability,team,WATCH ME: stuns all enemies
+DA_KDA19,15,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,15,health,trait_units,DRUM GO DUM: max Health Shield
+DA_KDA19,15,attack_speed,trait_units,VILLAIN: decaying Attack Speed
+DA_KDA19,15,mana,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,15,health,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,15,attack_speed,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,15,durability,team,WATCH ME: stuns all enemies
+DA_KDA19,15,damage_amp,team,FIRESTARTER: max Health magic damage to all enemies
+DA_KDA19,21,mana,trait_units,POP/STARS: Abilities cost less Mana
+DA_KDA19,21,health,trait_units,DRUM GO DUM: max Health Shield
+DA_KDA19,21,attack_speed,trait_units,VILLAIN: decaying Attack Speed
+DA_KDA19,21,mana,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,21,health,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,21,attack_speed,trait_units,I'LL SHOW YOU: boosts the earlier songs
+DA_KDA19,21,durability,team,WATCH ME: stuns all enemies
+DA_KDA19,21,damage_amp,team,FIRESTARTER: max Health magic damage to all enemies
+DA_KDA19,21,health,trait_units,GIRLS: members ascend to 4-star
+DA_KDA19,21,damage_amp,trait_units,GIRLS: members ascend to 4-star
+DA_MANAGER19,2,ad,allies,Ally in the spotlight hex gains AD
+DA_MANAGER19,2,ap,allies,Ally in the spotlight hex gains AP
+DA_MANAGER19,3,ad,allies,Ally in the spotlight hex gains AD
+DA_MANAGER19,3,ap,allies,Ally in the spotlight hex gains AP
+DA_MANAGER19,3,mana,allies,Spotlight ally gains Mana
+DA_MANAGER19,4,ad,allies,Ally in the spotlight hex gains AD
+DA_MANAGER19,4,ap,allies,Ally in the spotlight hex gains AP
+DA_MANAGER19,4,mana,allies,Spotlight ally gains Mana
+DA_MANAGER19,4,,,Spotlight ally drops Gold
+DA_MOSHER19,2,attack_speed,trait_units,Slayers gain Attack Speed
+DA_MOSHER19,2,omnivamp,trait_units,Slayers gain Omnivamp
+DA_MOSHER19,4,attack_speed,trait_units,Slayers gain Attack Speed
+DA_MOSHER19,4,omnivamp,trait_units,Slayers gain Omnivamp
+DA_MOSHER19,6,attack_speed,trait_units,Slayers gain Attack Speed
+DA_MOSHER19,6,omnivamp,trait_units,Slayers gain Omnivamp
+DA_OCEANSONG19,1,health,allies,Instruments regenerate adjacent allies' Health
+DA_OCEANSONG19,1,attack_speed,trait_units,Empowered Beach Pop champions gain Attack Speed
+DA_OCEANSONG19,1,mana,trait_units,Empowered Beach Pop champions regenerate Mana
+DA_PENTAKILL19,3,ad,trait_units,Members gain AD
+DA_PENTAKILL19,3,ap,trait_units,Members gain AP
+DA_PENTAKILL19,3,damage_amp,team,Executes the first enemies below the threshold
+DA_PENTAKILL19,3,health,allies,Executed enemies become allied ghouls
+DA_PENTAKILL19,5,ad,trait_units,Members gain AD
+DA_PENTAKILL19,5,ap,trait_units,Members gain AP
+DA_PENTAKILL19,5,damage_amp,team,Executes the first enemies below the threshold
+DA_PENTAKILL19,5,health,allies,Executed enemies become allied ghouls
+DA_PENTAKILL19,7,ad,trait_units,Members gain AD
+DA_PENTAKILL19,7,ap,trait_units,Members gain AP
+DA_PENTAKILL19,7,damage_amp,team,Executes the first enemies below the threshold
+DA_PENTAKILL19,7,health,allies,Executed enemies become allied ghouls
+DA_PENTAKILL19,7,health,allies,First enemy to die summons the Iron Maiden
+DA_PRODIGY19,2,mana,team,Team Mana Regen
+DA_PRODIGY19,2,mana,trait_units,Prodigies gain more Mana Regen
+DA_PRODIGY19,3,mana,team,Team Mana Regen
+DA_PRODIGY19,3,mana,trait_units,Prodigies gain more Mana Regen
+DA_PRODIGY19,4,mana,team,Team Mana Regen
+DA_PRODIGY19,4,mana,trait_units,Prodigies gain more Mana Regen
+DA_PRODIGY19,5,mana,team,Team Mana Regen
+DA_PRODIGY19,5,mana,trait_units,Prodigies gain more Mana Regen
+DA_PRODIGY19,5,health,allies,Lowest-Health ally heals from Prodigies' Ability damage
+DA_RENEGADE19,2,crit_chance,trait_units,"Crit Chance, plus Precision"
+DA_RENEGADE19,2,crit_damage,trait_units,Crit Damage
+DA_RENEGADE19,3,crit_chance,trait_units,"Crit Chance, plus Precision"
+DA_RENEGADE19,3,crit_damage,trait_units,Crit Damage
+DA_RENEGADE19,4,crit_chance,trait_units,"Crit Chance, plus Precision"
+DA_RENEGADE19,4,crit_damage,trait_units,Crit Damage
+DA_RENEGADE19,5,crit_chance,trait_units,"Crit Chance, plus Precision"
+DA_RENEGADE19,5,crit_damage,trait_units,Crit Damage
+DA_RENEGADE19,5,durability,trait_units,Durability
+DA_RNB19,1,durability,team,Team takes less damage from Abilities
+DA_RNB19,2,durability,team,Team takes less damage from Abilities
+DA_RNB19,2,durability,trait_units,Damage Mel takes is redirected to Rell
+DA_RNB19,2,health,trait_units,Rell heals from Mel's damage
+DA_SWIFTSTRIKER19,2,attack_speed,team,Team Attack Speed
+DA_SWIFTSTRIKER19,2,attack_speed,trait_units,Swiftstrikers stack more Attack Speed
+DA_SWIFTSTRIKER19,3,attack_speed,team,Team Attack Speed
+DA_SWIFTSTRIKER19,3,attack_speed,trait_units,Swiftstrikers stack more Attack Speed
+DA_SWIFTSTRIKER19,4,attack_speed,team,Team Attack Speed
+DA_SWIFTSTRIKER19,4,attack_speed,trait_units,Swiftstrikers stack more Attack Speed
+DA_SWIFTSTRIKER19,5,attack_speed,team,Team Attack Speed
+DA_SWIFTSTRIKER19,5,attack_speed,trait_units,Swiftstrikers stack more Attack Speed
+DA_TRICKSHOT19,2,damage_amp,trait_units,Attacks and Abilities ricochet
+DA_TRICKSHOT19,3,damage_amp,trait_units,Attacks and Abilities ricochet
+DA_TRICKSHOT19,4,damage_amp,trait_units,Attacks and Abilities ricochet
+DA_TRUEDAMAGE19,3,damage_amp,trait_units,A-Side: bonus true damage
+DA_TRUEDAMAGE19,3,,,"Bling, and on the B-Side player Health and XP"
+DA_TRUEDAMAGE19,5,damage_amp,trait_units,A-Side: bonus true damage
+DA_TRUEDAMAGE19,5,,,"Bling, and on the B-Side player Health and XP"
+DA_VIRTUOSOS19,2,damage_amp,trait_units,Classical champions gain Damage Amp
+DA_VIRTUOSOS19,2,durability,team,Captivated enemies deal less damage
+DA_VIRTUOSOS19,4,damage_amp,trait_units,Classical champions gain Damage Amp
+DA_VIRTUOSOS19,4,durability,team,Captivated enemies deal less damage
+DA_VIRTUOSOS19,4,health,trait_units,Captivated enemies' roses heal a Classical champion
+DA_VIRTUOSOS19,6,damage_amp,trait_units,Classical champions gain Damage Amp
+DA_VIRTUOSOS19,6,durability,team,Captivated enemies deal less damage
+DA_VIRTUOSOS19,6,health,trait_units,Captivated enemies' roses heal a Classical champion
+DA_VIRTUOSOS19,6,,,Captivated enemies may join your bench
+DA_AKALI_TRUEDAMAGE19_UNIQUETRAIT,1,,,"A-Side gold, B-Side player Health"
+DA_ALISTAR19_UNIQUETRAIT,1,durability,trait_units,Strongest Alistar gains Durability above a bonus Health threshold
+DA_AMUMU19_UNIQUETRAIT,1,armor,trait_units,Armor with no adjacent allies
+DA_AMUMU19_UNIQUETRAIT,1,magic_resist,trait_units,MR with no adjacent allies
+DA_BARONNASHOR19_UNIQUETRAIT,1,ad,trait_units,Steals enemies' AD
+DA_BARONNASHOR19_UNIQUETRAIT,1,ap,trait_units,Steals enemies' AP
+DA_BARONNASHOR19_UNIQUETRAIT,1,attack_speed,trait_units,Steals enemies' Attack Speed
+DA_BARONNASHOR19_UNIQUETRAIT,1,crit_chance,trait_units,Steals enemies' Crit Chance
+DA_BARONNASHOR19_UNIQUETRAIT,1,durability,team,Enemies lose damage stats
+DA_DRMUNDO19_UNIQUETRAIT,1,damage_amp,allies,Contracted champions gain Damage Amp
+DA_DRMUNDO19_UNIQUETRAIT,1,health,trait_units,Contracted kills grant Dr. Mundo permanent Health
+DA_GAREN19_UNIQUETRAIT,1,health,trait_units,Shield from Healing and Shielding received
+DA_GWEN19_UNIQUETRAIT,1,durability,trait_units,Untargetable by attacks at combat start
+DA_GWEN19_UNIQUETRAIT,1,durability,allies,Allies in the Mist gain Durability
+DA_JANNA19_UNIQUETRAIT,1,durability,team,Combat-start tornado knocks up enemies
+DA_MALZAHAR19_UNIQUETRAIT,1,ap,team,Team AP per Mystical Instrument
+DA_MALZAHAR19_UNIQUETRAIT,1,ap,trait_units,Malzahar gains double
+DA_MALZAHAR19_UNIQUETRAIT,1,,,Unlocks Baron Nashor
+DA_MISSFORTUNE19_UNIQUETRAIT,1,,,High-score prizes
+DA_MYSTICINSTRUMENT19,1,,,Collectible; can't be fielded
+DA_NIDALEE19_UNIQUETRAIT,1,durability,trait_units,Leaps away and changes form at low Health
+DA_NUNU19_UNIQUETRAIT,1,health,team,Team heals max Health per second
+DA_NUNU19_UNIQUETRAIT,1,attack_speed,team,Disco Fever: team Attack Speed
+DA_RAKAN19_UNIQUETRAIT,1,health,trait_units,Clones with part of his Health and items
+DA_RAKAN19_UNIQUETRAIT,1,damage_amp,trait_units,Clones deal part of his damage
+DA_RELL19_UNIQUETRAIT,1,health,trait_units,Mounts up and fully heals at low Health
+DA_RELL19_UNIQUETRAIT,1,mana,trait_units,Lower max Mana while mounted
+DA_RELL19_UNIQUETRAIT,1,damage_amp,trait_units,Every 3rd attack deals damage in a line
+DA_SERAPHINE19_INDIETRAIT,1,,,A random champion after each combat
+DA_SERAPHINE19_RISINGSTARTRAIT,1,damage_amp,trait_units,Upgraded Ability
+DA_SERAPHINE19_RISINGSTARTRAIT,1,,,Subscriber reward and random champions
+DA_SERAPHINE19_SUPERSTARTRAIT,1,damage_amp,trait_units,Upgraded Ability
+DA_SERAPHINE19_SUPERSTARTRAIT,1,,,Subscriber rewards and random champions
+DA_SONA19_UNIQUETRAIT,1,ap,trait_units,Converts bonus AD and Attack Speed into AP
+DA_SONA19_UNIQUETRAIT,1,,,Gains a featured band's trait
+DA_TEEMO19_UNIQUETRAIT,1,,,Stores extra Hyperpop Hype
+DA_TWISTEDFATE19_UNIQUETRAIT,1,attack_speed,allies,Tango Partner gains Attack Speed
+DA_TWISTEDFATE19_UNIQUETRAIT,1,damage_amp,allies,Tango Partner's damage Burns and Wounds
+DA_ZERI19_UNIQUETRAIT,1,ad,trait_units,Steals AD from the first enemy she damages
