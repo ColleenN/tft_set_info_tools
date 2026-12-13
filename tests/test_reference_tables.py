@@ -4,6 +4,22 @@ from tests.conftest import DictDataSource
 from tests.test_seeds import make_full_base
 from tft_set_info_tools.scripts.reference_tables import REFERENCE_TABLES
 from tft_set_info_tools.set_data import TFTSetData
+from tft_set_info_tools.set_data import set_data as set_data_module
+from tft_set_info_tools.trait_bonuses import TraitTierBonus
+
+BONUSES = {
+    12: [
+        TraitTierBonus("TFT12_CHRONO", 2, "attack_speed", "team", "Team Attack Speed"),
+        TraitTierBonus("TFT12_CHRONO", 2, "attack_speed", "trait_units", "Chrono units gain more"),
+        TraitTierBonus("TFT12_CHRONO", 3, "mana", "trait_units", "A tier this data doesn't have"),
+        TraitTierBonus("TFT12_PRESERVER", 1, None, None, "Gold"),
+    ],
+}
+
+
+@pytest.fixture(autouse=True)
+def bonuses(monkeypatch):
+    monkeypatch.setattr(set_data_module, "load_trait_tier_bonuses", lambda n: BONUSES.get(n, []))
 
 
 @pytest.fixture
@@ -106,3 +122,22 @@ def test_items_and_augments_carry_their_description(set_data):
         "TFT_ITEM_GUINSOOSRAGEBLADE": "Attacks grant stacking Attack Speed.",
     }
     assert augment["desc"] == "Gain 2 gold."
+
+
+def test_trait_tier_bonuses_keep_only_tiers_the_data_has(set_data, caplog):
+    generated = rows(set_data, "trait_tier_bonuses")
+
+    assert [(r["trait_api_name"], r["min_units"], r["stat"], r["scope"], r["selfish"]) for r in generated] == [
+        ("TFT12_CHRONO", 2, "attack_speed", "team", False),
+        ("TFT12_CHRONO", 2, "attack_speed", "trait_units", True),
+        ("TFT12_PRESERVER", 1, None, None, None),
+    ]
+    assert "no tier 3 of TFT12_CHRONO" in caplog.text
+    assert "tier 4 of TFT12_CHRONO has no classified bonuses" in caplog.text
+
+
+def test_set_without_classified_bonuses_has_no_rows(monkeypatch, set_data, caplog):
+    monkeypatch.setattr(set_data_module, "load_trait_tier_bonuses", lambda n: [])
+
+    assert rows(set_data, "trait_tier_bonuses") == []
+    assert "no classified bonuses" not in caplog.text

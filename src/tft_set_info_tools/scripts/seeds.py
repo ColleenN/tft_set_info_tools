@@ -41,6 +41,20 @@ def _generate_trait_tiers(set_data: TFTSetData) -> list[dict]:
     ]
 
 
+def _generate_trait_tier_bonuses(set_data: TFTSetData) -> list[dict]:
+    return [
+        {
+            "trait_api_name": bonus.trait_api_name,
+            "min_units": bonus.min_units,
+            "stat": bonus.stat or "",
+            "scope": bonus.scope or "",
+            "selfish": "" if bonus.selfish is None else bonus.selfish,
+            "note": bonus.note,
+        }
+        for bonus in set_data.get_trait_tier_bonuses()
+    ]
+
+
 def _generate_items(set_data: TFTSetData) -> list[dict]:
     rows = []
     for item in set_data.get_equippable_items():
@@ -108,6 +122,7 @@ def _generate_unit_innate_traits(set_data: TFTSetData) -> list[dict]:
 
 SEED_GENERATORS: dict[str, Callable[[TFTSetData], list[dict]]] = {
     "trait_tiers": _generate_trait_tiers,
+    "trait_tier_bonuses": _generate_trait_tier_bonuses,
     "items": _generate_items,
     "units": _generate_units,
     "unit_innate_traits": _generate_unit_innate_traits,

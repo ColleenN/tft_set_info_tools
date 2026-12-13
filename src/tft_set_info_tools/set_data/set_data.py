@@ -24,6 +24,7 @@ from tft_set_info_tools.set_data.legacy_vocab import (
     ITEM_TYPE_COLUMN_NAMES,
     SUMMON_UNITS,
 )
+from tft_set_info_tools.trait_bonuses import TraitTierBonus, load_trait_tier_bonuses
 
 
 logger = logging.getLogger(__name__)
@@ -75,8 +76,13 @@ class TFTSetData:
             set_num = schema.latest_set_number(raw)
 
         self._schema = schema
+        self._set_number = set_num
         self._extracted = schema.extract(raw, set_num)
         self._team_planner_codes = raw.get(CDragonDataSource.TEAM_PLANNER_CODES_KEY) or {}
+
+    @property
+    def set_number(self) -> int:
+        return self._set_number
 
     @property
     def mutator(self) -> str:
@@ -100,6 +106,23 @@ class TFTSetData:
             for trait in self.get_traits()
             for effect in trait.get("effects") or []
         ]
+
+    def get_trait_tier_bonuses(self) -> list[TraitTierBonus]:
+        """The set's hand-classified tier bonuses (see trait_bonuses) for tiers this data has.
+
+        Breakpoints can change mid-set, so rows naming a tier the data lacks are
+        left out with a warning, as are tiers with no rows.
+        """
+        tiers = {(tier.trait_api_name, tier.min_units) for tier in self.get_trait_tiers()}
+        bonuses = load_trait_tier_bonuses(self._set_number)
+        if not bonuses:
+            return []
+        classified = {(b.trait_api_name, b.min_units) for b in bonuses}
+        for trait, min_units in sorted(classified - tiers):
+            logger.warning("Set %s has no tier %s of %s for its classified bonuses", self._set_number, min_units, trait)
+        for trait, min_units in sorted(tiers - classified):
+            logger.warning("Set %s tier %s of %s has no classified bonuses", self._set_number, min_units, trait)
+        return [b for b in bonuses if (b.trait_api_name, b.min_units) in tiers]
 
     def get_unique_traits(self) -> list[str]:
         names = []
