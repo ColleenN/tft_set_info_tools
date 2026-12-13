@@ -37,6 +37,8 @@ CDRAGON_STAT_KEYS = ["armor", "attackSpeed", "critChance", "critMultiplier", "da
 
 # "(2) ...", "2) ..." or "(3<img .../>) ...", at the start of any line
 TIER_PATTERN = re.compile(r"(?m)^\s*\(?(\d+)(?:<[^>]*>)*\)")
+# The stat block items show above their effect, e.g. `<TFTCurveTable row="AttackDamage" type="stat"/>`
+STAT_TAG = re.compile(r"<TFTCurveTable\b[^>]*\btype=\"stat\"[^>]*/>")
 PLACEHOLDER = "???"
 MAX_STAR_LEVEL = 4
 AUTO_ATTACK_ROW = "AutoAttackDamage"
@@ -47,11 +49,19 @@ def _plain(text: str) -> bool:
             and PLACEHOLDER not in text and not TIER_PATTERN.search(text))
 
 
+def _stats_only(text: str) -> bool:
+    return STAT_TAG.search(text) is not None and not STAT_TAG.sub("", text).strip()
+
+
 def _name_and_desc(texts: list[str], fallback: str | None = None) -> tuple[str | None, str | None]:
-    """Pick a name (the shortest plain text) and a description (the longest text)."""
+    """Pick a name (the shortest plain text) and a description (the longest text).
+
+    A stat block can outrun a short effect text, so it's the description only when nothing else is.
+    """
     if not texts:
         return fallback, None
-    desc = max(texts, key=len)
+    stat_blocks = [t for t in texts if _stats_only(t)]
+    desc = max([t for t in texts if t not in stat_blocks] or texts, key=len)
     # Names are short and aren't sentences; a lone text is a description.
     plain = [t for t in texts if _plain(t) and t != desc and not t.endswith(".")]
     if plain:
@@ -60,6 +70,8 @@ def _name_and_desc(texts: list[str], fallback: str | None = None) -> tuple[str |
         name = desc
     else:
         name = fallback
+    if desc == name and stat_blocks:
+        desc = max(stat_blocks, key=len)
     return name, (None if desc == name else desc)
 
 

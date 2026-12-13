@@ -1,6 +1,6 @@
 import pytest
 
-from tests.unreal_builders import build_zen, curve_table
+from tests.unreal_builders import build_zen, curve_table, text_property
 from tests.unreal_client import SET, build_client, component_references, texts, write
 from tft_set_info_tools.unreal.assets import (
     ExtractedFiles,
@@ -105,6 +105,32 @@ def test_items_and_augments(data):
     s = set_entry(data, 19)
     assert s["items"] == ["DA_Component_BFSword", "DA_Deathblade"]
     assert s["augments"] == ["DA_CyberneticBulk"]
+
+
+STAT_BLOCK = ('<TFTCurveTable row="Base_AP" icon="icon.AP" format="percent" type="stat"/> '
+              '<TFTCurveTable row="Base_AttackSpeed" icon="icon.AS" format="percentMinusOne" type="stat"/>')
+
+
+def item_with_texts(tmp_path, api_name, *sources):
+    build_client(tmp_path)
+    body = b"".join(text_property(f"{0xF0 + i:032X}", source) for i, source in enumerate(sources))
+    write(tmp_path, f"{SET}/Items/{api_name}.uasset",
+          build_zen([api_name, f"Identifier.Item.{api_name}", "Item.Equippable.Item.Craftable"], body=body))
+    files = ExtractedFiles(tmp_path)
+    data = build_tft_data(load_assets(files, read_strings(files)), 19)
+    return next(i for i in data["items"] if i["apiName"] == api_name)
+
+
+def test_item_effect_beats_a_longer_stat_block(tmp_path):
+    item = item_with_texts(tmp_path, "DA_VoidStaff", "Void Staff", STAT_BLOCK, "Attacks and Abilities Shred.")
+    assert item["name"] == "Void Staff"
+    assert item["desc"] == "Attacks and Abilities Shred."
+
+
+def test_item_with_only_a_stat_block_keeps_it(tmp_path):
+    item = item_with_texts(tmp_path, "DA_Emblem", "Emblem", STAT_BLOCK)
+    assert item["name"] == "Emblem"
+    assert item["desc"] == STAT_BLOCK
 
 
 def test_sets_entry_is_a_separate_copy(data):
