@@ -21,6 +21,7 @@ from typing import Any
 from tft_set_info_tools.schema.cdragon import CDragonSchema
 from tft_set_info_tools.schema.vocab import SET_MECHANIC_ITEM_TAG, AugmentTier, ItemType
 from tft_set_info_tools.unreal.assets import ExtractedFiles, load_assets, read_strings, scan_recipes
+from tft_set_info_tools.unreal.item_stats import add_item_stats, item_stats
 from tft_set_info_tools.unreal.set_data import build_tft_data, enrich, latest_set, set_entry
 from tft_set_info_tools.unreal.unlocks import unlock_conditions
 from tft_set_info_tools.unreal.zen import ZenPackage
@@ -178,6 +179,7 @@ def convert(roots: list[str | os.PathLike[str]], build: str, output: str | os.Pa
     if not set_entry(data, set_number)["champions"]:
         raise ConversionError(f"no Set {set_number} champions are among the extracted files")
     counts = enrich(files, data, scan_recipes(files), set_number)
+    counts["item_stats"] = add_item_stats(data, item_stats(files, assets))
     if raw_output:
         Path(raw_output).parent.mkdir(parents=True, exist_ok=True)
         Path(raw_output).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")

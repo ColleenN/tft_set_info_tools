@@ -49,6 +49,26 @@ class Component(Enum):
     TEAR = "tear"
 
 
+class ItemStat(Enum):
+    """The stat bonuses an item's tooltip lists above its effect.
+
+    Percent stats are fractions (0.25 is 25%), attack_speed and durability
+    included; health, armor, magic_resist and mana (Mana per second) are flat.
+    """
+
+    AD = "ad"
+    AP = "ap"
+    ATTACK_SPEED = "attack_speed"
+    HEALTH = "health"
+    ARMOR = "armor"
+    MAGIC_RESIST = "magic_resist"
+    DURABILITY = "durability"
+    DAMAGE_AMP = "damage_amp"
+    MANA = "mana"
+    CRIT_CHANCE = "crit_chance"
+    OMNIVAMP = "omnivamp"
+
+
 class AugmentTier(Enum):
     """TFT augment tiers, keyed by the hash tag CDragon uses to mark them."""
 
