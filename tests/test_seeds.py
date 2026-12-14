@@ -99,6 +99,16 @@ def test_generate_items(set_data):
     assert rows["TFT_ITEM_GUINSOOSRAGEBLADE"]["num_craftables"] == 1
     assert rows["TFT_ITEM_GUINSOOSRAGEBLADE"]["num_bows"] == 2
     assert rows["TFT_ITEM_GUINSOOSRAGEBLADE"]["num_supports"] == 1
+    assert rows["TFT_ITEM_GUINSOOSRAGEBLADE"]["stat_ap"] is None
+
+
+def test_generate_items_has_a_column_per_stat():
+    base = make_full_base()
+    next(i for i in base["items"] if i["apiName"] == "TFT_Item_RecurveBow")["stats"] = {"attack_speed": 0.1}
+    rows = {r["item_api_name"]: r for r in SEED_GENERATORS["items"](TFTSetData(DictDataSource(base), set_num=12))}
+
+    assert rows["TFT_ITEM_RECURVEBOW"]["stat_attack_speed"] == 0.1
+    assert rows["TFT_ITEM_RECURVEBOW"]["stat_health"] is None
 
 
 def test_generate_augments(set_data):

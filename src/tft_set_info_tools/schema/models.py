@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from tft_set_info_tools.schema.vocab import AugmentTier, TraitStyle
+from tft_set_info_tools.schema.vocab import AugmentTier, ItemStat, TraitStyle
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,8 @@ class Item:
     num_craftables: int
     type_counts: dict[str, int]
     component_counts: dict[str, int]
+    stats: dict[ItemStat, float] = field(default_factory=dict)
+    """The stat bonuses its tooltip lists; empty when the source doesn't give them."""
 
 
 @dataclass(frozen=True)

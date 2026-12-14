@@ -15,6 +15,7 @@ def set_data():
     items = {item["apiName"]: item for item in base["items"]}
     items["TFT_Item_GuinsoosRageblade"]["desc"] = "Attacks grant stacking Attack Speed."
     items["TFT_Augment_TestAugment"]["desc"] = "Gain 2 gold."
+    items["TFT_Item_GuinsoosRageblade"]["stats"] = {"ap": 0.1, "attack_speed": 0.1}
     return TFTSetData(DictDataSource(base), set_num=12)
 
 
@@ -37,6 +38,19 @@ def test_items_carry_no_type_or_component_columns(set_data):
     assert set(by_name) == {"TFT_ITEM_RECURVEBOW", "TFT_ITEM_GUINSOOSRAGEBLADE"}
     assert by_name["TFT_ITEM_GUINSOOSRAGEBLADE"]["num_craftables"] == 1
     assert by_name["TFT_ITEM_GUINSOOSRAGEBLADE"]["effects"] == {"a": 1}
+
+
+def test_items_have_a_column_per_stat_null_where_the_item_gives_none(set_data):
+    by_name = {r["item_api_name"]: r for r in rows(set_data, "items")}
+    stats = {k: v for k, v in by_name["TFT_ITEM_GUINSOOSRAGEBLADE"].items() if k.startswith("stat_")}
+
+    assert stats == {
+        "stat_ad": None, "stat_ap": 0.1, "stat_attack_speed": 0.1, "stat_health": None, "stat_armor": None,
+        "stat_magic_resist": None, "stat_durability": None, "stat_damage_amp": None, "stat_mana": None,
+        "stat_crit_chance": None, "stat_omnivamp": None,
+    }
+    assert REFERENCE_TABLES["items"].columns["stat_ap"] == "FLOAT64"
+    assert not any(v for k, v in by_name["TFT_ITEM_RECURVEBOW"].items() if k.startswith("stat_"))
 
 
 def test_item_types_are_one_row_per_item_and_type(set_data):
