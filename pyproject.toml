@@ -45,7 +45,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-tft_set_info_tools = ["py.typed"]
+tft_set_info_tools = ["py.typed", "trait_bonuses/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
