@@ -4,6 +4,7 @@ import pytest
 
 from tests.conftest import DictDataSource
 from tft_set_info_tools.datasource import CDragonDataSource, LocalDataSource
+from tft_set_info_tools.schema import ItemStat
 from tft_set_info_tools.set_data import AugmentTier, ItemType, TFTSetData
 
 
@@ -626,6 +627,18 @@ def test_get_equippable_items_warns_about_unrecognized_tags_on_excluded_items(ca
         "TFTSet12: excluded items carry unrecognized tags (tag: count, e.g. item): "
         "{0badc0de}: 2, e.g. DA_18_Mystery1"
     ]
+
+
+def test_get_equippable_items_reads_stats_and_warns_about_unknown_ones(caplog):
+    item = _equippable("TFT_Item_Artifact1", ["{44ace175}"])
+    item["stats"] = {"ap": 0.25, "health": 150, "move_speed": 50}
+    set_data = _set_data_with_items([item, _equippable("TFT_Item_Artifact2", ["{44ace175}"])])
+
+    with caplog.at_level("WARNING", logger="tft_set_info_tools.set_data.set_data"):
+        items = set_data.get_equippable_items()
+
+    assert [i.stats for i in items] == [{ItemStat.AP: 0.25, ItemStat.HEALTH: 150}, {}]
+    assert [r.getMessage() for r in caplog.records] == ["TFT_Item_Artifact1: unknown item stats move_speed"]
 
 
 def test_get_equippable_items_warns_about_emblems_without_trait(caplog):

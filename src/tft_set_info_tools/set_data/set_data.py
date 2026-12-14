@@ -11,6 +11,7 @@ from tft_set_info_tools.schema import (
     Augment,
     AugmentTier,
     Item,
+    ItemStat,
     ItemType,
     SetDataSchema,
     TraitStyle,
@@ -282,6 +283,14 @@ class TFTSetData:
                     counts[COMPONENT_COLUMN_NAMES[component]] += 1
         return counts
 
+    @staticmethod
+    def _item_stats(raw: dict) -> dict[ItemStat, float]:
+        known = {stat.value: stat for stat in ItemStat}
+        unknown = sorted(set(raw.get("stats") or {}) - set(known))
+        if unknown:
+            logger.warning("%s: unknown item stats %s", raw["apiName"], ", ".join(unknown))
+        return {known[k]: v for k, v in (raw.get("stats") or {}).items() if k in known}
+
     def get_equippable_items(self) -> list[Item]:
         """Equippable items, normalized/filtered per the legacy seed schema.
 
@@ -320,6 +329,7 @@ class TFTSetData:
                         for item_type, name in ITEM_TYPE_COLUMN_NAMES.items()
                     },
                     component_counts=self._item_component_counts(raw, item_types),
+                    stats=self._item_stats(raw),
                 )
             )
 

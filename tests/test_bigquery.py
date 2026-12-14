@@ -124,6 +124,7 @@ def test_append_loads_json_rows():
     assert destination == "proj.ref.units"
     assert rows == [{"captured_at": "2026-11-17T00:00:00+00:00", "stats": {"hp": 550.0}}]
     assert job_config.write_disposition == bigquery.WriteDisposition.WRITE_APPEND
+    assert job_config.schema_update_options == [bigquery.SchemaUpdateOption.ALLOW_FIELD_ADDITION]
     assert [f.name for f in job_config.schema] == list(table_columns("units"))
 
 

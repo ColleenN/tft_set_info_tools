@@ -47,6 +47,8 @@ class TableWriter:
         job_config = bigquery.LoadJobConfig(
             schema=schema(columns),
             write_disposition=bigquery.WriteDisposition.WRITE_APPEND,
+            # A table made before a column was added to its generator gets the column on its next load.
+            schema_update_options=[bigquery.SchemaUpdateOption.ALLOW_FIELD_ADDITION],
             source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
         )
         rows = [{key: json_value(value) for key, value in row.items()} for row in rows]

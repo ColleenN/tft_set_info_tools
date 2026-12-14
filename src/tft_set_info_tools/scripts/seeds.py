@@ -12,6 +12,7 @@ from __future__ import annotations
 from json import dumps
 from typing import Callable
 
+from tft_set_info_tools.schema import ItemStat
 from tft_set_info_tools.set_data import TFTSetData
 
 
@@ -54,6 +55,7 @@ def _generate_items(set_data: TFTSetData) -> list[dict]:
         }
         row.update({f"num_{key}": value for key, value in item.type_counts.items()})
         row.update(item.component_counts)
+        row.update({f"stat_{stat.value}": item.stats.get(stat) for stat in ItemStat})
         rows.append(row)
     return rows
 

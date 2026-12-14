@@ -26,12 +26,14 @@ from tft_set_info_tools.schema.vocab import (
     AUGMENT_HASH_MARKER,
     AugmentTier,
     Component,
+    ItemStat,
     ItemType,
     TraitStyle,
 )
 
 __all__ = [
     "AUGMENT_HASH_MARKER",
+    "ItemStat",
     "ItemType",
     "AugmentTier",
     "Component",
