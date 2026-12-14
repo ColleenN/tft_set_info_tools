@@ -46,6 +46,20 @@ def _trait_tiers(set_data: TFTSetData) -> list[dict]:
     ]
 
 
+def _trait_tier_bonuses(set_data: TFTSetData) -> list[dict]:
+    return [
+        {
+            "trait_api_name": bonus.trait_api_name,
+            "min_units": bonus.min_units,
+            "stat": bonus.stat,
+            "scope": bonus.scope,
+            "selfish": bonus.selfish,
+            "note": bonus.note,
+        }
+        for bonus in set_data.get_trait_tier_bonuses()
+    ]
+
+
 def _items(set_data: TFTSetData) -> list[dict]:
     return [
         {
@@ -145,6 +159,17 @@ REFERENCE_TABLES: dict[str, ReferenceTable] = {
             "desc": "STRING",
         },
         _trait_tiers,
+    ),
+    "trait_tier_bonuses": ReferenceTable(
+        {
+            "trait_api_name": "STRING",
+            "min_units": "INT64",
+            "stat": "STRING",
+            "scope": "STRING",
+            "selfish": "BOOL",
+            "note": "STRING",
+        },
+        _trait_tier_bonuses,
     ),
     "items": ReferenceTable(
         {
