@@ -21,6 +21,8 @@ from tft_set_info_tools.set_data.changes import diff_set_data
 logger = logging.getLogger(__name__)
 
 CHANGES = "changes.json"
+RECONVERTED = "reconverted"
+"""Capture metadata key, "true" on a capture made again from an archived build (see reconvert.py)."""
 
 _VERSION_RE = re.compile(r"\A(\d+)\.(\d+)\.(\d+)\+")
 
@@ -40,7 +42,11 @@ class PreviousCapture:
 
 
 def previous_capture(bucket, folder: str, channel: str, revision: int) -> PreviousCapture | None:
-    """The capture in folder with the highest revision below revision, on channel."""
+    """The capture in folder with the highest revision below revision, on channel.
+
+    A revision captured more than once (see reconvert.py) is represented by
+    its newest capture. Capture names start with their UTC timestamp.
+    """
     best = None
     for blob in bucket.list_blobs(prefix=f"{folder.rstrip('/')}/"):
         metadata = blob.metadata or {}
@@ -49,7 +55,7 @@ def previous_capture(bucket, folder: str, channel: str, revision: int) -> Previo
         parsed = parse_cdragon_version(metadata.get("cdragon-version"))
         if parsed is None or parsed[1] >= revision:
             continue
-        if best is None or parsed[1] > best.revision:
+        if best is None or (parsed[1], blob.name) > (best.revision, best.name):
             best = PreviousCapture(blob.name, parsed[0], parsed[1], metadata["cdragon-version"])
     return best
 
