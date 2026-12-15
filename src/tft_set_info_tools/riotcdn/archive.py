@@ -7,6 +7,7 @@ archived from whichever region it reaches first, and an ``archive.lock``
 object keeps overlapping runs from archiving the same build twice. Given a capture destination, the extract is also
 converted to a CDragon-shaped capture there, for the reference table loader, and compared with the channel's previous
 capture: the differences go in ``changes.json`` beside ``release.json``, and a summary on the capture's metadata.
+A build that starts a new patch or changes the game data is then announced, given somewhere to announce it.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import logging
 import os
 import re
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 import time
@@ -237,6 +238,7 @@ class ArchiveResult:
     archived: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     in_progress: list[str] = field(default_factory=list)
+    announced: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
 
@@ -283,7 +285,8 @@ def release_lock(bucket, prefix: str) -> None:
 
 def archive_release(release: Release, version_sets: list[str], bucket, storage_client, aes_key: bytes | None,
                     http_client, set_number: int, work_dir: str | None,
-                    capture: CaptureDestination | None) -> None:
+                    capture: CaptureDestination | None) -> dict | None:
+    """Archive one build; returns its change record, or None without a capture destination."""
     logger.info("archiving %s (%s, set %d) from %s", release.revision, version_sets[0], set_number, release.id)
     fetcher = BundleFetcher(cdn_from_manifest_url(release.manifest_url), client=http_client)
     with tempfile.TemporaryDirectory(dir=work_dir) as folder:
@@ -306,12 +309,18 @@ def archive_release(release: Release, version_sets: list[str], bucket, storage_c
     bucket.blob(f"{release.prefix}/{MARKER}").upload_from_string(json.dumps(record, indent=1),
                                                                content_type="application/json")
     logger.info("archived %d files to gs://%s/%s", uploaded, bucket.name, release.prefix)
+    return changes
+
+
+def is_news(changes: dict | None) -> bool:
+    """Whether a build's changes earn a lettered patch: a new patch, or changed game data."""
+    return bool(changes) and bool(changes["new_patch"] or changes["data_changed"])
 
 
 def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_key: bytes | None,
             http_client=None, set_number: int | None = None, force: bool = False,
             work_dir: str | None = None, capture: CaptureDestination | None = None,
-            sleep=time.sleep) -> ArchiveResult:
+            announce: Callable[[dict], object] | None = None, sleep=time.sleep) -> ArchiveResult:
     """Archive every build published to any of the version sets, once per revision.
 
     Each revision is archived from the first version set it's published to.
@@ -319,6 +328,10 @@ def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_k
     capture uploaded there, before release.json marks the build done. A
     version set or build that fails doesn't stop the others; ArchiveError
     reports them at the end.
+
+    announce is called with the change record of each archived build that
+    is news (see is_news), after release.json is written. A failed
+    announcement is reported as an error, but the build stays archived.
     """
     if http_client is None:
         import httpx
@@ -352,14 +365,23 @@ def archive(storage_client, bucket_name: str, version_sets: Iterable[str], aes_k
             result.in_progress.append(release.prefix)
             continue
         try:
-            archive_release(release, seen_in, bucket, storage_client, aes_key, http_client, number, work_dir,
-                            capture)
+            changes = archive_release(release, seen_in, bucket, storage_client, aes_key, http_client, number,
+                                      work_dir, capture)
             result.archived.append(release.prefix)
         except Exception as exc:
             logger.exception("archiving %s failed", release.prefix)
             result.errors.append(f"{release.revision}: {exc}")
+            continue
         finally:
             release_lock(bucket, release.prefix)
+        if announce is None or not is_news(changes):
+            continue
+        try:
+            announce(changes)
+            result.announced.append(release.prefix)
+        except Exception as exc:
+            logger.exception("announcing %s failed", release.prefix)
+            result.errors.append(f"{release.revision}: archived, but announcing it failed: {exc}")
     if result.errors:
         raise ArchiveError("; ".join(result.errors))
     return result

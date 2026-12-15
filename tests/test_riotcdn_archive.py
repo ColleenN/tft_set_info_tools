@@ -447,3 +447,70 @@ def test_a_build_after_another_patch_is_a_new_patch(convertible_http):
         record = _archive_revision(storage, convertible_http, "6090000", "9999999999999999")
     assert record["new_patch"] is True
     assert record["data_changed"] is False
+
+
+def _archive_announcing(storage, http, revision, release_id, announce):
+    http.state["payloads"] = {"live-NA1": release_payload(revision=revision, release_id=release_id)}
+    return archive(storage, "builds", ["live-NA1"], KEY, http_client=http, capture=CLIENT_CAPTURES,
+                   announce=announce)
+
+
+def test_a_new_patch_is_announced_and_a_rebuild_with_the_same_data_isnt(convertible_http):
+    storage = FakeStorage()
+    announced = []
+    with time_machine.travel(NOW, tick=False):
+        first = _archive_announcing(storage, convertible_http, "6086653", "8A6FDD6373DF104C", announced.append)
+    with time_machine.travel("2026-12-09T07:00:00+00:00", tick=False):
+        second = _archive_announcing(storage, convertible_http, "6090000", "9999999999999999", announced.append)
+    assert first.announced == ["live/19.1/6086653"]
+    assert second.announced == []
+    assert [r["revision"] for r in announced] == [6086653]
+    assert announced[0]["new_patch"] is True
+    assert announced[0] == json.loads(storage.buckets["builds"].objects["live/19.1/6086653/changes.json"])
+
+
+def test_a_failed_announcement_leaves_the_build_archived(convertible_http):
+    storage = FakeStorage()
+
+    def fail(record):
+        raise RuntimeError("topic not found")
+
+    with time_machine.travel(NOW, tick=False), pytest.raises(ArchiveError, match="announcing it failed"):
+        _archive_announcing(storage, convertible_http, "6086653", "8A6FDD6373DF104C", fail)
+    builds = storage.buckets["builds"]
+    assert "live/19.1/6086653/release.json" in builds.objects
+    assert not any(name.endswith("archive.lock") for name in builds.objects)
+
+
+def test_cli_announcing_needs_a_capture_bucket(monkeypatch, capsys):
+    monkeypatch.setenv("TFT_ARCHIVE_BUCKET", "builds")
+    monkeypatch.setenv(AES_KEY_ENV_VAR, KEY.hex())
+    monkeypatch.delenv("TFT_ARCHIVE_CAPTURE_BUCKET", raising=False)
+    assert main(["riotcdn", "archive", "--announce-topic", "projects/p/topics/patches"]) == 1
+    assert "needs a capture bucket" in capsys.readouterr().err
+
+
+def test_the_announcer_publishes_the_record_with_filterable_attributes():
+    from tft_set_info_tools.riotcdn.announce import PubSubAnnouncer
+
+    class Future:
+        def result(self, timeout=None):
+            return "message-1"
+
+    class Publisher:
+        def __init__(self):
+            self.published = []
+
+        def publish(self, topic, data, **attributes):
+            self.published.append((topic, data, attributes))
+            return Future()
+
+    publisher = Publisher()
+    record = {"channel": "live", "patch": "19.2", "revision": 6100000, "new_patch": True, "data_changed": False,
+              "changes": [], "version_sets": ["live-KR"]}
+    assert PubSubAnnouncer("projects/p/topics/patches", publisher)(record) == "message-1"
+    [(topic, data, attributes)] = publisher.published
+    assert topic == "projects/p/topics/patches"
+    assert json.loads(data) == record
+    assert attributes == {"channel": "live", "patch": "19.2", "revision": "6100000", "new-patch": "true",
+                          "data-changed": "false"}
