@@ -14,6 +14,7 @@ VERSION_SETS_ENV_VAR = "TFT_ARCHIVE_VERSION_SETS"
 WORK_DIR_ENV_VAR = "TFT_ARCHIVE_WORK_DIR"
 CAPTURE_BUCKET_ENV_VAR = "TFT_ARCHIVE_CAPTURE_BUCKET"
 CAPTURE_FOLDER_ENV_VAR = "TFT_ARCHIVE_CAPTURE_FOLDER"
+ANNOUNCE_TOPIC_ENV_VAR = "TFT_ARCHIVE_ANNOUNCE_TOPIC"
 DEFAULT_CAPTURE_FOLDER = "snapshots/cdragon/client"
 DEFAULT_VERSION_SETS = ["live-NA1"]
 
@@ -63,6 +64,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     archive.add_argument(
         "--capture-folder",
         help=f"Folder in the capture bucket. Default: ${CAPTURE_FOLDER_ENV_VAR}, else {DEFAULT_CAPTURE_FOLDER}.",
+    )
+    archive.add_argument(
+        "--announce-topic",
+        help=f"Pub/Sub topic (projects/<project>/topics/<name>) that gets the change record of each build that "
+             f"starts a patch or changes the game data. Needs a capture bucket. "
+             f"Default: ${ANNOUNCE_TOPIC_ENV_VAR}; unset announces nothing.",
     )
 
 
@@ -133,14 +140,23 @@ def archive_build(args: argparse.Namespace) -> None:
         capture_bucket,
         args.capture_folder or os.environ.get(CAPTURE_FOLDER_ENV_VAR) or DEFAULT_CAPTURE_FOLDER,
     ) if capture_bucket else None
+    topic = args.announce_topic or os.environ.get(ANNOUNCE_TOPIC_ENV_VAR)
+    if topic and capture is None:
+        raise ValueError("announcing builds needs a capture bucket: the changes come from comparing captures")
+    announce = None
+    if topic:
+        from tft_set_info_tools.riotcdn.announce import PubSubAnnouncer
+
+        announce = PubSubAnnouncer(topic)
 
     from google.cloud import storage
 
     with storage.Client() as client:
         result = archive(client, bucket, version_sets, parse_aes_key(key), set_number=args.set_number,
                          force=args.force, work_dir=args.work_dir or os.environ.get(WORK_DIR_ENV_VAR),
-                         capture=capture)
-    print(json.dumps({"archived": result.archived, "skipped": result.skipped, "in_progress": result.in_progress}))
+                         capture=capture, announce=announce)
+    print(json.dumps({"archived": result.archived, "skipped": result.skipped, "in_progress": result.in_progress,
+                      "announced": result.announced}))
 
 
 def run(args: argparse.Namespace) -> None:
