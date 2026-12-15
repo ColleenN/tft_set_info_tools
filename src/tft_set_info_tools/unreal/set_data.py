@@ -15,6 +15,7 @@ from typing import Any
 
 from tft_set_info_tools.unreal.assets import ExtractedFiles, TftAsset, icon_path, read_stats
 from tft_set_info_tools.unreal.curves import Keys, evaluate, read_curve_table
+from tft_set_info_tools.unreal.item_stats import STAT_TAG
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +38,6 @@ CDRAGON_STAT_KEYS = ["armor", "attackSpeed", "critChance", "critMultiplier", "da
 
 # "(2) ...", "2) ..." or "(3<img .../>) ...", at the start of any line
 TIER_PATTERN = re.compile(r"(?m)^\s*\(?(\d+)(?:<[^>]*>)*\)")
-# The stat block items show above their effect, e.g. `<TFTCurveTable row="AttackDamage" type="stat"/>`
-STAT_TAG = re.compile(r"<TFTCurveTable\b[^>]*\btype=\"stat\"[^>]*/>")
 PLACEHOLDER = "???"
 MAX_STAR_LEVEL = 4
 AUTO_ATTACK_ROW = "AutoAttackDamage"
@@ -53,15 +52,32 @@ def _stats_only(text: str) -> bool:
     return STAT_TAG.search(text) is not None and not STAT_TAG.sub("", text).strip()
 
 
-def _name_and_desc(texts: list[str], fallback: str | None = None) -> tuple[str | None, str | None]:
-    """Pick a name (the shortest plain text) and a description (the longest text).
+def _name_key(text: str) -> str:
+    """Letters only, with "radiant" last: names lead with it and asset names end with it."""
+    key = re.sub(r"[^a-z]", "", text.lower())
+    return key.replace("radiant", "") + "radiant" if "radiant" in key else key
 
-    A stat block can outrun a short effect text, so it's the description only when nothing else is.
+
+def _matching_name(asset: TftAsset) -> str | None:
+    """The text that spells out the asset's own name ("Bramble Vest" in `DA_BrambleVest`).
+
+    Some items also carry a shorter placeholder text ("Ouch!") that would otherwise pass for the name.
     """
+    key = _name_key(re.sub(r"^DA_(?:Item_)?(?:Artifact_|Component_)?|Item$", "", asset.api_name))
+    return next((t for t in asset.texts if _plain(t) and _name_key(t) == key), None)
+
+
+def _description(texts: list[str]) -> str | None:
+    """The longest text, or a stat block when there's nothing else: one can outrun a short effect text."""
+    return max([t for t in texts if not _stats_only(t)] or texts, key=len, default=None)
+
+
+def _name_and_desc(texts: list[str], fallback: str | None = None) -> tuple[str | None, str | None]:
+    """Pick a name (the shortest plain text) and a description (the longest text)."""
     if not texts:
         return fallback, None
     stat_blocks = [t for t in texts if _stats_only(t)]
-    desc = max([t for t in texts if t not in stat_blocks] or texts, key=len)
+    desc = _description(texts)
     # Names are short and aren't sentences; a lone text is a description.
     plain = [t for t in texts if _plain(t) and t != desc and not t.endswith(".")]
     if plain:
@@ -134,7 +150,11 @@ def build_trait(asset: TftAsset) -> dict[str, Any]:
 
 def build_item(asset: TftAsset, traits_by_package: dict[str, dict[str, Any]],
                items_by_package: dict[str, TftAsset]) -> dict[str, Any]:
-    name, desc = _name_and_desc(asset.texts, fallback=_short_identifier(asset))
+    name = _matching_name(asset)
+    if name:
+        desc = _description([t for t in asset.texts if t != name])
+    else:
+        name, desc = _name_and_desc(asset.texts, fallback=_short_identifier(asset))
     # Augments reference the items they grant, which aren't a recipe.
     components = [items_by_package[p].api_name for p in asset.imports
                   if asset.kind == "Item" and p in items_by_package and items_by_package[p].kind == "Item"]

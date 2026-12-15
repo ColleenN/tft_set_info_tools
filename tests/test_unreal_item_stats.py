@@ -52,6 +52,15 @@ def test_item_stats_values_each_tag_from_the_items_curve_table(tmp_path):
     assert stats(tmp_path) == {"DA_VoidStaff": {"ap": 0.35, "attack_speed": 0.1, "mana": 1}}
 
 
+def test_item_stats_values_an_attribute_tag_from_its_fallback_row(tmp_path):
+    item(tmp_path, f"{ITEMS}/SteadfastHeart", "DA_SteadfastHeart", ["Steadfast Heart",
+         '<TFTAttribute attributeId="X.HealthCalc1" icon="icon.Health" type="stat" fallbackRow="Base_Health"/> '
+         '<TFTCurveTable row="Base_Armor" icon="icon.Armor" type="stat"/>',
+         'Heals <TFTAttribute attributeID="X.GenericCalc1" fallbackRow="Default"/> Health.'],
+         {"Base_Health": [(1, 250)], "Base_Armor": [(1, 20)], "Default": [(1, 5)]})
+    assert stats(tmp_path) == {"DA_SteadfastHeart": {"health": 250, "armor": 20}}
+
+
 def test_item_stats_finds_a_table_whose_reference_case_differs(tmp_path):
     item(tmp_path, f"{SET}/Traits/Bodyguard/Emblem", "DA_Bodyguard19_Emblem",
          ["Bodyguard Emblem", '<TFTCurveTable row="EmblemArmor" icon="icon.Armor" type="stat"/>'],
