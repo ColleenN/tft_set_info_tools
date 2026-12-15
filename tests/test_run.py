@@ -282,6 +282,28 @@ def test_a_client_capture_without_flags_is_compared_with_the_build_before_it():
     assert {row["origin"] for row in rows.values()} == {"computed"}
 
 
+def test_a_reconverted_capture_is_loaded_but_not_compared_again():
+    first = client_blob("20261208T104030Z", 6086653)
+    archived = client_blob("20261209T020336Z", 6110175, payload=with_zilean_cost(3))
+    again = client_blob("20261214T120000Z", 6110175, payload=with_zilean_cost(3), reconverted="true")
+
+    result, bigquery = run(FakeStorage([first, archived, again]), channels=("client",))
+
+    assert again.name in result.loaded
+    assert set(change_rows(bigquery)) == {first.name, archived.name}
+    assert {row["source_object"] for row in loads_by_table(bigquery)["capture_change_details"]} == {archived.name}
+
+
+def test_a_later_build_is_compared_with_the_newest_capture_of_the_one_before():
+    archived = client_blob("20261209T020336Z", 6110175)
+    again = client_blob("20261214T120000Z", 6110175, payload=with_zilean_cost(3), reconverted="true")
+    later = client_blob("20261216T120000Z", 6150000, payload=with_zilean_cost(3))
+
+    _, bigquery = run(FakeStorage([archived, again, later]), channels=("client",))
+
+    assert change_rows(bigquery)[later.name]["data_changed"] is False
+
+
 def test_captures_loaded_before_still_get_change_rows_once():
     loaded = client_blob("20261208T104030Z", 6086653)
     noted = client_blob("20261209T020336Z", 6110175)

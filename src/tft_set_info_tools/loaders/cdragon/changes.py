@@ -10,7 +10,9 @@ have none; if the two disagree, it's logged.
 
 Only client builds (versions like ``19.1.6110175+rls-19.1.0.6110175``) are
 compared; Community Dragon's own captures aren't builds of one channel in
-revision order.
+revision order. A reconverted capture isn't either: its build was recorded
+from its first capture, and comparing again would count converter changes as
+game changes.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from typing import Any
 
 from tft_set_info_tools.loaders.cdragon.captures import CDragonCapture
 from tft_set_info_tools.loaders.cdragon.sets import sets_to_load
-from tft_set_info_tools.riotcdn.changes import compare_with_previous, parse_cdragon_version
+from tft_set_info_tools.riotcdn.changes import RECONVERTED, compare_with_previous, parse_cdragon_version
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,11 @@ _CLIENT_BUILD_RE = re.compile(r"\+rls-")
 
 def is_client_build(capture: CDragonCapture) -> bool:
     return bool(_CLIENT_BUILD_RE.search(capture.cdragon_version or ""))
+
+
+def is_reconverted(capture: CDragonCapture) -> bool:
+    """A capture made again from an archived build: its build's changes were recorded from the first one."""
+    return (capture.metadata.get(RECONVERTED) or "").lower() == "true"
 
 
 @dataclass(frozen=True)
@@ -55,14 +62,14 @@ def _check_metadata(capture: CDragonCapture, summary: dict[str, Any]) -> None:
 
 
 def capture_changes(capture: CDragonCapture, storage_client, min_set: int) -> CaptureChanges | None:
-    """What one capture changed, or None if it isn't a client build with a set to compare.
+    """What one capture changed, or None if it isn't a client build with a set to compare, or is reconverted.
 
     capture.channel is the folder's channel unless the source overrides it;
     the comparison always uses the channel the capture's metadata names,
     which is what the archive compared on.
     """
     parsed = parse_cdragon_version(capture.cdragon_version)
-    if parsed is None or not is_client_build(capture):
+    if parsed is None or not is_client_build(capture) or is_reconverted(capture):
         return None
     patch, revision = parsed
     channel = capture.metadata.get("channel") or capture.channel
