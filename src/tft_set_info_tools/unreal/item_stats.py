@@ -3,6 +3,8 @@
 An item's tooltip opens with a stat block: one `<TFTCurveTable row="..." icon="..." type="stat"/>`
 tag per stat. Row names differ from item to item (`Base_AP`, `AbilityPower`, `EmblemAP`), but the
 icon always names the stat. The rows live in the curve table the item's asset names (`/.../CT_*`).
+A stat computed in game is a `<TFTAttribute fallbackRow="..." type="stat"/>` tag instead, valued from
+its fallback row.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from tft_set_info_tools.unreal.curves import Keys, evaluate, read_curve_table
 
 logger = logging.getLogger(__name__)
 
-STAT_TAG = re.compile(r"<TFTCurveTable\b[^>]*\btype=\"stat\"[^>]*/>", re.IGNORECASE)
+STAT_TAG = re.compile(r"<(?:TFTCurveTable|TFTAttribute)\b[^>]*\btype=\"stat\"[^>]*/>", re.IGNORECASE)
 ATTRIBUTE = re.compile(r'(\w+)="([^"]*)"')
 STATS_BY_ICON = {
     "ad": ItemStat.AD,
@@ -42,7 +44,8 @@ def stat_tags(texts: list[str]) -> list[dict[str, str]]:
     for text in texts:
         for m in STAT_TAG.finditer(text):
             tag = {k.lower(): v for k, v in ATTRIBUTE.findall(m.group(0))}
-            if "row" in tag and tag["row"] not in rows:
+            tag.setdefault("row", tag.get("fallbackrow", ""))
+            if tag["row"] and tag["row"] not in rows:
                 rows.add(tag["row"])
                 tags.append(tag)
     return tags

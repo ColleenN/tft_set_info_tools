@@ -133,6 +133,27 @@ def test_item_with_only_a_stat_block_keeps_it(tmp_path):
     assert item["desc"] == STAT_BLOCK
 
 
+@pytest.mark.parametrize("api_name, texts, name, desc", [
+    ("DA_BrambleVest", ["Bramble Vest", STAT_BLOCK, "Take reduced damage from attacks.", "Ouch!"],
+     "Bramble Vest", "Take reduced damage from attacks."),
+    ("DA_NashorsToothRadiant", ["radiant nashor", "Radiant Nashor's Tooth", "Attacks grant bonus Mana to the holder."],
+     "Radiant Nashor's Tooth", "Attacks grant bonus Mana to the holder."),
+    ("DA_Pentakill19_PrismaticQuestItem", ["Pentakill Prismatic Quest", "Score a Pentakill!"],
+     "Pentakill Prismatic Quest", "Score a Pentakill!"),
+    ("DA_Mosher19_Emblem", ["Slayer Emblem", "The holder gains the Slayer trait."],
+     "Slayer Emblem", "The holder gains the Slayer trait."),
+])
+def test_item_name_is_the_text_matching_its_asset(tmp_path, api_name, texts, name, desc):
+    item = item_with_texts(tmp_path, api_name, *texts)
+    assert (item["name"], item["desc"]) == (name, desc)
+
+
+def test_attribute_stat_tags_count_as_a_stat_block(tmp_path):
+    block = '<TFTAttribute attributeId="X.HealthCalc1" icon="icon.Health" type="stat" fallbackRow="Base_Health"/> ' + STAT_BLOCK
+    item = item_with_texts(tmp_path, "DA_SteadfastHeart", "Steadfast Heart", block, "Gain 8% Durability.")
+    assert item["desc"] == "Gain 8% Durability."
+
+
 def test_sets_entry_is_a_separate_copy(data):
     set_entry(data, 19)["champions"][0]["name"] = "changed"
     assert data["sets"]["19"]["champions"][0]["name"] == "Kalista"
