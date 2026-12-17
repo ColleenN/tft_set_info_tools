@@ -14,6 +14,7 @@ VERSION_SETS_ENV_VAR = "TFT_ARCHIVE_VERSION_SETS"
 WORK_DIR_ENV_VAR = "TFT_ARCHIVE_WORK_DIR"
 CAPTURE_BUCKET_ENV_VAR = "TFT_ARCHIVE_CAPTURE_BUCKET"
 CAPTURE_FOLDER_ENV_VAR = "TFT_ARCHIVE_CAPTURE_FOLDER"
+ICON_FOLDER_ENV_VAR = "TFT_ARCHIVE_ICON_FOLDER"
 ANNOUNCE_TOPIC_ENV_VAR = "TFT_ARCHIVE_ANNOUNCE_TOPIC"
 DEFAULT_CAPTURE_FOLDER = "snapshots/cdragon/client"
 DEFAULT_VERSION_SETS = ["live-NA1"]
@@ -64,6 +65,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     archive.add_argument(
         "--capture-folder",
         help=f"Folder in the capture bucket. Default: ${CAPTURE_FOLDER_ENV_VAR}, else {DEFAULT_CAPTURE_FOLDER}.",
+    )
+    archive.add_argument(
+        "--icon-folder",
+        help=f"Folder in the capture bucket for the captures' icons, saved under <channel>/. "
+             f"Default: ${ICON_FOLDER_ENV_VAR}; unset saves no icons.",
     )
     archive.add_argument(
         "--announce-topic",
@@ -154,6 +160,7 @@ def archive_build(args: argparse.Namespace) -> None:
     capture = CaptureDestination(
         capture_bucket,
         args.capture_folder or os.environ.get(CAPTURE_FOLDER_ENV_VAR) or DEFAULT_CAPTURE_FOLDER,
+        args.icon_folder or os.environ.get(ICON_FOLDER_ENV_VAR),
     ) if capture_bucket else None
     topic = args.announce_topic or os.environ.get(ANNOUNCE_TOPIC_ENV_VAR)
     if topic and capture is None:
