@@ -155,6 +155,20 @@ def _units(set_data: TFTSetData) -> list[dict]:
     ]
 
 
+def _shop_charms(set_data: TFTSetData) -> list[dict]:
+    return [
+        {
+            "name": charm.name,
+            "api_name": charm.api_name,
+            "cost": charm.cost,
+            "desc": charm.desc,
+            "ability": charm.ability,
+            "icon": charm.icon,
+        }
+        for charm in set_data.get_shop_charms()
+    ]
+
+
 def _unit_innate_traits(set_data: TFTSetData) -> list[dict]:
     return [
         {
@@ -247,6 +261,17 @@ REFERENCE_TABLES: dict[str, ReferenceTable] = {
             "unlock_condition": "STRING",
         },
         _units,
+    ),
+    "shop_charms": ReferenceTable(
+        {
+            "name": "STRING",
+            "api_name": "STRING",
+            "cost": "INT64",
+            "desc": "STRING",
+            "ability": "STRING",
+            "icon": "STRING",
+        },
+        _shop_charms,
     ),
     "unit_innate_traits": ReferenceTable(
         {

@@ -134,6 +134,7 @@ class CDragonSchema(SetDataSchema):
             traits=entry["traits"],
             items=items,
             augments=augments,
+            shop_charms=entry.get("shopCharms") or [],
         )
 
     def get_item_types(self, item: dict) -> frozenset[ItemType]:

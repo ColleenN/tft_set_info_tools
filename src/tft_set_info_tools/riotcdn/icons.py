@@ -36,6 +36,7 @@ def capture_icons(data: dict) -> set[str]:
     icons = {item.get("icon") for item in data["items"]}
     for set_data in data["setData"]:
         icons.update(trait.get("icon") for trait in set_data["traits"])
+        icons.update(charm["icon"] for charm in set_data.get("shopCharms", []))
         for champion in set_data["champions"]:
             icons.update(champion.get(key) for key in ("icon", "squareIcon", "tileIcon"))
             icons.add((champion.get("ability") or {}).get("icon"))

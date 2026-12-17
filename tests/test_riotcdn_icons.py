@@ -40,16 +40,17 @@ def upload(root, bucket, icons=(PORTRAIT_ICON,), at=FIRST):
         return upload_icons(ExtractedFiles(root), icons, bucket, FOLDER, {"channel": "live", "revision": "1"})
 
 
-def test_capture_icons_covers_units_abilities_traits_and_items():
+def test_capture_icons_covers_units_abilities_traits_items_and_shop_charms():
     data = {
         "items": [{"icon": "item.png"}, {"icon": None}],
         "setData": [{
             "traits": [{"icon": "trait.png"}],
             "champions": [{"icon": "pc.png", "squareIcon": "square.png", "tileIcon": None,
                            "ability": {"icon": "spell.png"}}],
+            "shopCharms": [{"icon": "charm.png"}, {"icon": None}],
         }],
     }
-    assert capture_icons(data) == {"item.png", "trait.png", "pc.png", "square.png", "spell.png"}
+    assert capture_icons(data) == {"item.png", "trait.png", "pc.png", "square.png", "spell.png", "charm.png"}
 
 
 def test_icon_is_saved_under_its_path_like_a_mirrored_one(tmp_path):

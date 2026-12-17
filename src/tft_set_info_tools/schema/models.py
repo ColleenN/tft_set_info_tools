@@ -114,6 +114,19 @@ class Unit:
 
 
 @dataclass(frozen=True)
+class ShopCharm:
+    """Something other than a unit that a shop slot can hold. It takes effect when bought."""
+
+    name: str
+    api_name: str
+    cost: int | None
+    desc: str | None
+    ability: str | None
+    """The client ability that runs when it's bought, which tells apart charms with the same name."""
+    icon: str | None
+
+
+@dataclass(frozen=True)
 class UnitTrait:
     """One (unit, innate trait) pairing."""
 
@@ -130,3 +143,5 @@ class ExtractedSet:
     traits: list[dict]
     items: list[dict]
     augments: list[dict]
+    shop_charms: list[dict] = field(default_factory=list)
+    """Empty when the source doesn't give them."""
