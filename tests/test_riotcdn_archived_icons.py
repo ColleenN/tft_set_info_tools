@@ -39,6 +39,25 @@ def test_saves_the_captures_icons_from_the_archive(tmp_path):
     assert pixel(saved) == (255, 0, 0)
 
 
+def test_uses_the_captures_of_this_build_newest_first(tmp_path):
+    storage = archived_build(tmp_path)
+    captures = storage.bucket("metadata")
+
+    def add_capture(name, icon, revision, channel="live"):
+        data = {"items": [{"icon": icon}], "setData": []}
+        captures.store(f"snapshots/cdragon/client/{name}_en_us.json.gz", gzip.compress(json.dumps(data).encode()))
+        captures.metadata[f"snapshots/cdragon/client/{name}_en_us.json.gz"] = {
+            "channel": channel, "cdragon-version": f"19.2.{revision}+rls-19.2.0.{revision}"}
+
+    captures.metadata[CAPTURE] = {"channel": "live", "cdragon-version": "19.2.6133309+rls-19.2.0.6133309"}
+    add_capture("20261217T060000Z", "tft/reconverted.png", 6133309)
+    add_capture("20261218T060000Z", "tft/later_build.png", 6140000)
+    add_capture("20261218T070000Z", "tft/pbe.png", 6133309, channel="pbe")
+
+    result = save_archived_icons(storage, "builds", "live", "6133309", "snapshots/client-icons")
+    assert (result.saved, result.missing) == (0, ["tft/reconverted.png"])
+
+
 def test_needs_an_archived_build_with_a_capture(tmp_path):
     with pytest.raises(ReconvertError, match="no archived live build 1"):
         save_archived_icons(FakeStorage(), "builds", "live", "1", "icons")
