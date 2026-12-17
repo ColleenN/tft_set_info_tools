@@ -76,6 +76,7 @@ class FakeBlob:
         if if_generation_match is not None and (self.generation or 0) != if_generation_match:
             raise PreconditionFailed(self.name)
         self.bucket.store(self.name, data.encode() if isinstance(data, str) else data)
+        self.bucket.metadata[self.name] = self.metadata
 
     def delete(self, if_generation_match=None):
         if if_generation_match is not None and self.generation != if_generation_match:
