@@ -273,14 +273,22 @@ def _name_batch(names: list[str]) -> bytes:
     return out + b"".join(raw)
 
 
-def build_zen(names: list[str], imports: list[str] = (), body: bytes = b"", versioning: bool = False) -> bytes:
-    """A zen package: summary, name table, imported package names, then `body` after the header."""
+def build_zen(names: list[str], imports: list[str] = (), body: bytes = b"", versioning: bool = False,
+              bulk: list[tuple[int, int, int]] = ()) -> bytes:
+    """A zen package: summary, name table, bulk data map, imported package names, then `body` after the header.
+
+    `bulk` is the map's (offset, size, flags) entries.
+    """
     pos = 60
     custom = b""
     if versioning:
         custom = struct.pack("<IIII", 0, 0, 0, 0) + struct.pack("<i", 1) + b"\0" * 20
         pos += len(custom)
     name_table = _name_batch(names)
+    if bulk:
+        padding = -(pos + len(name_table)) % 8
+        name_table += struct.pack("<Q", padding) + b"\0" * padding + struct.pack("<Q", 32 * len(bulk))
+        name_table += b"".join(struct.pack("<qqqII", offset, -1, size, flags, 0) for offset, size, flags in bulk)
     imports_offset = pos + len(name_table) if imports else 0
     import_table = _name_batch(list(imports)) if imports else b""
     header_size = pos + len(name_table) + len(import_table)
@@ -313,3 +321,18 @@ def champions_table(names: list[str], locked: set[str]) -> bytes:
         unlocks = 1 if name in locked else 0
         body += b"\x80\x0d\x02" + b"\0" * 8 + struct.pack("<7I", i, 0, 0, 1, 1, 0, unlocks) + b"\0" * 4 * unlocks
     return build_zen(names + ["DT_19_ChampionsTable"], body=body)
+
+
+def build_texture(pixel_format: str, width: int, height: int, pixels: bytes, *, separate: bool = False,
+                  flags: int | None = None, first_mip: int = 0) -> bytes:
+    """A texture package holding one mip of already-encoded pixels, or pointing at them in its .ubulk."""
+    properties = b"\x04\x04\x09\x03" + b"\0" * 40
+    full_width, full_height = width << first_mip, height << first_mip
+    platform = struct.pack("<3I", full_width, full_height, 1) + fstring(pixel_format)
+    platform += struct.pack("<3I", first_mip, first_mip + 1, 0)
+    offset = 0 if separate else len(properties) + len(platform)
+    if flags is None:
+        flags = 0x10501 if separate else 0x48
+    body = properties + platform + (b"" if separate else pixels) + struct.pack("<3I", width, height, 1)
+    return build_zen(["None", pixel_format], body=body + bytes.fromhex("c1832a9e"),
+                     bulk=[(offset, len(pixels), flags)])
