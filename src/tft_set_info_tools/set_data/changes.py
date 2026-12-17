@@ -1,8 +1,8 @@
 """What changed in a set's game data between two CDragon-shaped captures.
 
 Only numbers and structure that play differently count: unit cost, stats,
-ability variables and traits; trait breakpoints and their variables; item and
-augment effects and recipes; and units, traits, items or augments added or
+ability variables and traits; trait breakpoints and their variables; item stats;
+item and augment effects and recipes; and units, traits, items or augments added or
 removed. Text and icons don't. Numbers are compared with a small tolerance,
 so float noise from curve tables doesn't show up as a change.
 """
@@ -111,9 +111,10 @@ def _trait_changes(api_name: str, old: dict[str, Any], new: dict[str, Any]) -> I
 
 
 def _item_changes(kind: str, api_name: str, old: dict[str, Any], new: dict[str, Any],
-                  effects: bool = True) -> Iterator[Change]:
+                  numbers: bool) -> Iterator[Change]:
     name = new.get("name")
-    if effects:
+    if numbers:
+        yield from _fields(kind, api_name, name, old.get("stats") or {}, new.get("stats") or {}, "stats.")
         yield from _fields(kind, api_name, name, old.get("effects") or {}, new.get("effects") or {}, "effects.")
     old_recipe, new_recipe = sorted(old.get("composition") or []), sorted(new.get("composition") or [])
     if old_recipe != new_recipe:
@@ -132,8 +133,9 @@ def _keyed(kind: str, old: dict[str, dict[str, Any]], new: dict[str, dict[str, A
 def diff_set_data(old: dict[str, Any], new: dict[str, Any], set_number: int) -> list[Change]:
     """Every change to set_number's units, traits, items and augments from old to new.
 
-    Augment effects are only compared when both captures have some. Client captures converted before
-    the converter read augments' curve tables have none, and filling them in isn't a game change.
+    Items' stats and effects are only compared when both captures have item effects, and augments'
+    when both have augment effects. Client captures converted before the converter read those from
+    curve tables have none, and filling them in isn't a game change.
     """
     old_set, new_set = _set_entry(old, set_number), _set_entry(new, set_number)
     changes = [
@@ -142,14 +144,13 @@ def diff_set_data(old: dict[str, Any], new: dict[str, Any], set_number: int) -> 
     ]
     augments = set(old_set.get("augments") or []) | set(new_set.get("augments") or [])
     old_items, new_items = _by_api(old.get("items")), _by_api(new.get("items"))
-    augment_effects = all(any(items[a].get("effects") for a in augments & items.keys())
-                          for items in (old_items, new_items))
-    for kind, wanted, effects in (("item", lambda a: a not in augments, True),
-                                  ("augment", lambda a: a in augments, augment_effects)):
+    for kind, wanted in (("item", lambda a: a not in augments), ("augment", lambda a: a in augments)):
+        numbers = all(any(item.get("effects") for api_name, item in items.items() if wanted(api_name))
+                      for items in (old_items, new_items))
         changes.extend(_keyed(
             kind,
             {k: v for k, v in old_items.items() if wanted(k)},
             {k: v for k, v in new_items.items() if wanted(k)},
-            lambda api_name, a, b, kind=kind, effects=effects: _item_changes(kind, api_name, a, b, effects),
+            lambda api_name, a, b, kind=kind, numbers=numbers: _item_changes(kind, api_name, a, b, numbers),
         ))
     return changes

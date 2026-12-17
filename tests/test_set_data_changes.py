@@ -81,13 +81,26 @@ def test_items_and_augments_are_told_apart():
     ]
 
 
+def test_item_stat_changes():
+    old, new = capture(), capture()
+    old["items"][1]["stats"], new["items"][1]["stats"] = {"ad": 0.6, "ap": 0.1}, {"ad": 0.55}
+    changes = diff_set_data(old, new, 19)
+    assert [(c.api_name, c.field, c.old, c.new) for c in changes] == [
+        ("TFT_Item_Deathblade", "stats.ad", 0.6, 0.55), ("TFT_Item_Deathblade", "stats.ap", 0.1, None)]
+
+
 @pytest.mark.parametrize("without", ["old", "new"])
-def test_augment_effects_missing_from_a_whole_capture_are_not_a_change(without):
+@pytest.mark.parametrize("missing, reported", [("item", "augment"), ("augment", "item")])
+def test_numbers_missing_from_a_whole_capture_are_not_a_change(without, missing, reported):
     captures = {"old": capture(), "new": capture()}
-    captures["new"]["items"][1]["effects"]["AD"] = 50.0
-    captures[without]["items"][2]["effects"] = {}
+    captures["new"]["items"][1].update(effects={"AD": 50.0}, stats={"ad": 0.5})
+    captures["old"]["items"][1]["stats"] = {"ad": 0.5}
+    captures["new"]["items"][2]["effects"] = {"Rounds": 2}
+    for item in captures[without]["items"]:
+        if ("Augment" in item["apiName"]) == (missing == "augment"):
+            item.update(effects={}, stats={"ad": 0.55})
     changes = diff_set_data(captures["old"], captures["new"], 19)
-    assert [(c.kind, c.field) for c in changes] == [("item", "effects.AD")]
+    assert {c.kind for c in changes} == {reported}
 
 
 def test_one_augment_gaining_effects_is_a_change():
