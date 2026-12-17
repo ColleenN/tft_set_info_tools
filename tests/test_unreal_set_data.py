@@ -4,13 +4,14 @@ from tests.unreal_builders import build_zen, curve_table, text_property
 from tests.unreal_client import SET, build_client, component_references, texts, write
 from tft_set_info_tools.unreal.assets import (
     ExtractedFiles,
+    TftAsset,
     icon_path,
     load_assets,
     package_path,
     read_strings,
     scan_recipes,
 )
-from tft_set_info_tools.unreal.set_data import build_tft_data, enrich, latest_set, set_entry
+from tft_set_info_tools.unreal.set_data import build_item, build_tft_data, enrich, latest_set, set_entry
 
 
 @pytest.fixture
@@ -225,3 +226,11 @@ def test_enrich_leaves_unlock_quest_tables_out_of_abilities(files, data, tmp_pat
 def test_enrich_skips_tables_that_are_not_curves(files, data, tmp_path):
     write(tmp_path, f"{SET}/Champions/Kalista/CT_Kalista.uasset", b"\0" * 80)
     assert enrich(ExtractedFiles(tmp_path), data, {}, 19) == {"traits": 1}
+
+
+def test_augment_icon_from_a_texture_with_a_lowercase_prefix():
+    texture = "/Augment_Shared/CheatCode/t_augmenticon_cheatcode"
+    asset = TftAsset("TFT/Plugins/GameFeatures/Augment_Shared/Content/CheatCode/DA_CheatCode.uasset",
+                     build_zen(["DA_CheatCode", "Identifier.Augment.CheatCode", texture]))
+    assert build_item(asset, {}, {})["icon"] == (
+        "tft/plugins/gamefeatures/augment_shared/content/cheatcode/t_augmenticon_cheatcode.png")
