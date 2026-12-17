@@ -9,6 +9,8 @@ from collections import Counter
 from tft_set_info_tools.datasource import CDragonDataSource, DefaultDataSource, TFTDataSource
 from tft_set_info_tools.schema import (
     Augment,
+    AugmentReference,
+    AugmentTag,
     AugmentTier,
     Item,
     ItemStat,
@@ -281,7 +283,7 @@ class TFTSetData:
         return augments
 
     def get_normalized_augments(self) -> list[Augment]:
-        """Every augment, normalized to the fields the legacy seed schema needs."""
+        """Every augment, normalized to the fields common across every source."""
         return [
             Augment(
                 name=raw["name"],
@@ -289,6 +291,11 @@ class TFTSetData:
                 tiers=self.get_augment_tiers(raw),
                 desc=raw.get("desc"),
                 effects=raw["effects"],
+                icon=raw.get("icon"),
+                tags=tuple(tag for tag in map(AugmentTag.parse, raw.get("clientTags") or []) if tag.type != "Tier"),
+                references=tuple(
+                    AugmentReference(ref["type"], ref["apiName"].upper()) for ref in raw.get("references") or []
+                ),
             )
             for raw in self.get_augments()
         ]

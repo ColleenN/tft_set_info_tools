@@ -30,7 +30,13 @@ def set_data():
     base["setData"][0]["champions"][0].update(unlockable=True, unlockCondition="Have 85 or more gold")
     items = {item["apiName"]: item for item in base["items"]}
     items["TFT_Item_GuinsoosRageblade"]["desc"] = "Attacks grant stacking Attack Speed."
-    items["TFT_Augment_TestAugment"]["desc"] = "Gain 2 gold."
+    items["TFT_Augment_TestAugment"].update(
+        desc="Gain 2 gold.",
+        icon="augments/test.png",
+        clientTags=["Augment.ExcludeFromCatalog", "Augment.RoundVariant.Early", "Augment.Tier.Silver",
+                    "Augment.Variant.PrismaticTour.KDA", "Item.Equippable.Item.Emblem"],
+        references=[{"type": "unit", "apiName": "TFT12_Zilean"}, {"type": "trait", "apiName": "TFT12_Chrono"}],
+    )
     items["TFT_Item_GuinsoosRageblade"]["stats"] = {"ap": 0.1, "attack_speed": 0.1}
     return TFTSetData(DictDataSource(base), set_num=12)
 
@@ -125,6 +131,32 @@ def test_augment_offered_at_two_tiers_gets_a_row_for_each():
     tiers = rows(TFTSetData(DictDataSource(base), set_num=12), "augment_tiers")
     assert [r["tier"] for r in tiers] == ["SILVER", "PRISMATIC"]
     assert "tier" not in rows(TFTSetData(DictDataSource(base), set_num=12), "augments")[0]
+
+
+def test_augment_tags_leave_out_tiers(set_data):
+    tags = rows(set_data, "augment_tags")
+
+    assert {r["item_api_name"] for r in tags} == {"TFT_AUGMENT_TESTAUGMENT"}
+    assert [(r["tag"], r["tag_type"], r["tag_value"]) for r in tags] == [
+        ("Augment.ExcludeFromCatalog", "ExcludeFromCatalog", None),
+        ("Augment.RoundVariant.Early", "RoundVariant", "Early"),
+        ("Augment.Variant.PrismaticTour.KDA", "Variant", "PrismaticTour.KDA"),
+        ("Item.Equippable.Item.Emblem", "Item", "Equippable.Item.Emblem"),
+    ]
+
+
+def test_augment_references_use_the_other_tables_api_names(set_data):
+    references = {(r["reference_type"], r["reference_api_name"]) for r in rows(set_data, "augment_references")}
+
+    assert references == {("unit", "TFT12_ZILEAN"), ("trait", "TFT12_CHRONO")}
+    assert "TFT12_ZILEAN" in {r["api_name"] for r in rows(set_data, "units")}
+
+
+def test_augments_without_client_metadata_have_no_tag_or_reference_rows():
+    base = TFTSetData(DictDataSource(make_full_base()), set_num=12)
+
+    assert rows(base, "augment_tags") == rows(base, "augment_references") == []
+    assert rows(base, "augments")[0]["icon"] is None
 
 
 def test_items_and_augments_carry_their_description(set_data):

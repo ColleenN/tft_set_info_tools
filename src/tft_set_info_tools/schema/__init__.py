@@ -15,6 +15,8 @@ from tft_set_info_tools.schema.cdragon import CDragonSchema
 from tft_set_info_tools.schema.metatft import MetaTFTSchema
 from tft_set_info_tools.schema.models import (
     Augment,
+    AugmentReference,
+    AugmentTag,
     ExtractedSet,
     Item,
     TraitTier,
@@ -40,6 +42,8 @@ __all__ = [
     "TraitStyle",
     "TraitTier",
     "Augment",
+    "AugmentReference",
+    "AugmentTag",
     "Item",
     "Unit",
     "UnitTrait",
