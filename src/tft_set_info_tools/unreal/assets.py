@@ -187,7 +187,8 @@ class TftAsset:
         self.data = data
 
     def textures(self) -> list[str]:
-        return [n for n in self.names if n.startswith("/") and "/T_" in n]
+        """Texture packages the asset names. A few are named `t_` rather than `T_`."""
+        return [n for n in self.names if n.startswith("/") and "/t_" in n.lower()]
 
     def texture(self, suffix: str) -> str | None:
         for t in self.textures():
