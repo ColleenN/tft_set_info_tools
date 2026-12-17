@@ -25,6 +25,7 @@ from tft_set_info_tools.unreal.augments import add_augment_metadata, augment_ref
 from tft_set_info_tools.unreal.effects import add_effects, curve_effects
 from tft_set_info_tools.unreal.item_stats import add_item_stats, item_stats
 from tft_set_info_tools.unreal.set_data import build_tft_data, enrich, latest_set, set_entry
+from tft_set_info_tools.unreal.shop_charms import shop_charms
 from tft_set_info_tools.unreal.unlocks import unlock_conditions
 from tft_set_info_tools.unreal.zen import ZenPackage
 
@@ -185,6 +186,7 @@ def convert(roots: list[str | os.PathLike[str]], build: str, output: str | os.Pa
     counts["item_effects"] = add_effects(data, curve_effects(files, assets, "Item"))
     counts["augment_effects"] = add_effects(data, curve_effects(files, assets, "Augment"))
     add_augment_metadata(data, augment_tags(assets), augment_references(assets))
+    charms = set_entry(data, set_number)["shopCharms"] = shop_charms(files, strings, set_number)
     if raw_output:
         Path(raw_output).parent.mkdir(parents=True, exist_ok=True)
         Path(raw_output).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -197,4 +199,5 @@ def convert(roots: list[str | os.PathLike[str]], build: str, output: str | os.Pa
     finish(data, shop, unlocks, set_number, build)
     upload = write_upload(data, output, build, set_number, locale, channel, source)
     return {"file": upload.capture.name, "metadata": upload.metadata.name, **upload.fields,
-            "set": set_number, "shop_units": len(shop), "unlockable_units": len(unlocks), **{f"enriched_{k}": v for k, v in counts.items()}}
+            "set": set_number, "shop_units": len(shop), "unlockable_units": len(unlocks),
+            "shop_charms": len(charms), **{f"enriched_{k}": v for k, v in counts.items()}}

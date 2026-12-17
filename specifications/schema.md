@@ -20,6 +20,8 @@ Top-level package holding the classification vocabulary and per-source extractio
 
 `Unit(dataclass, frozen)` - One playable/summon unit, normalized to `name`, `api_name`, `cost`, `role: str | None`, `shop_unit: bool`, `stats: dict`. Built by `TFTSetData.get_normalized_units()`, which includes shop units (one or more trait tags) plus known summon units (the legacy `SUMMON_UNITS` api-name set).
 
+`ShopCharm(dataclass, frozen)` - Something other than a unit that a shop slot can hold, such as Set 19's Mystical Instruments: `name`, `api_name`, `cost` (its cost tier), `desc`, `ability` (the client ability that runs when it's bought) and `icon`. Built by `TFTSetData.get_shop_charms()`, only for client extracts.
+
 `UnitTrait(dataclass, frozen)` - One (unit, innate trait) pairing, normalized to `unit_name`, `unit_api_name`, `trait_name`, `trait_api_name`. Built by `TFTSetData.get_normalized_unit_traits()`, which joins each unit's raw trait names to that trait's api name.
 
 `AUGMENT_HASH_MARKER` - the CDragon tag that marks an entry in the shared `items` pool as an augment rather than an item. Only meaningful to `CDragonSchema`.

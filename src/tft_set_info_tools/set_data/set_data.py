@@ -16,6 +16,7 @@ from tft_set_info_tools.schema import (
     ItemStat,
     ItemType,
     SetDataSchema,
+    ShopCharm,
     TraitStyle,
     TraitTier,
     Unit,
@@ -402,6 +403,20 @@ class TFTSetData:
                 )
             )
         return units
+
+    def get_shop_charms(self) -> list[ShopCharm]:
+        """What the set's shop can hold besides units. Only client extracts have them."""
+        return [
+            ShopCharm(
+                name=raw["name"],
+                api_name=raw["apiName"].upper(),
+                cost=raw["cost"],
+                desc=raw["desc"],
+                ability=raw["ability"],
+                icon=raw["icon"],
+            )
+            for raw in self._extracted.shop_charms
+        ]
 
     def get_normalized_unit_traits(self) -> list[UnitTrait]:
         """Every unit's innate traits, joined to each trait's api name."""

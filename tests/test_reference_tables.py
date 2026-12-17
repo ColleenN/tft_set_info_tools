@@ -37,6 +37,10 @@ def set_data():
                     "Augment.Variant.PrismaticTour.KDA", "Item.Equippable.Item.Emblem"],
         references=[{"type": "unit", "apiName": "TFT12_Zilean"}, {"type": "trait", "apiName": "TFT12_Chrono"}],
     )
+    base["setData"][0]["shopCharms"] = [
+        {"name": "Cello", "apiName": "DA_GrantCello", "cost": 3, "desc": "Gain the Cello", "ability": "GA_Grant",
+         "icon": "shop/cello.png"},
+    ]
     items["TFT_Item_GuinsoosRageblade"]["stats"] = {"ap": 0.1, "attack_speed": 0.1}
     return TFTSetData(DictDataSource(base), set_num=12)
 
@@ -187,3 +191,14 @@ def test_set_without_classified_bonuses_has_no_rows(monkeypatch, set_data, caplo
 
     assert rows(set_data, "trait_tier_bonuses") == []
     assert "no classified bonuses" not in caplog.text
+
+
+def test_shop_charms(set_data):
+    assert rows(set_data, "shop_charms") == [
+        {"name": "Cello", "api_name": "DA_GRANTCELLO", "cost": 3, "desc": "Gain the Cello", "ability": "GA_Grant",
+         "icon": "shop/cello.png"},
+    ]
+
+
+def test_no_shop_charms_without_a_client_extract():
+    assert rows(TFTSetData(DictDataSource(make_full_base()), set_num=12), "shop_charms") == []
