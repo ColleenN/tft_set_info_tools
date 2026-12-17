@@ -11,7 +11,7 @@ from tft_set_info_tools.unreal.assets import (
     read_strings,
     scan_recipes,
 )
-from tft_set_info_tools.unreal.set_data import build_item, build_tft_data, enrich, latest_set, set_entry
+from tft_set_info_tools.unreal.set_data import build_champion, build_item, build_tft_data, enrich, latest_set, set_entry
 
 
 @pytest.fixture
@@ -234,3 +234,29 @@ def test_augment_icon_from_a_texture_with_a_lowercase_prefix():
                      build_zen(["DA_CheatCode", "Identifier.Augment.CheatCode", texture]))
     assert build_item(asset, {}, {})["icon"] == (
         "tft/plugins/gamefeatures/augment_shared/content/cheatcode/t_augmenticon_cheatcode.png")
+
+
+@pytest.mark.parametrize("field, names, expected", [
+    ("ability", ["T_Vayne19_Icon", "T_Vayne19_AbilityIcon"], "T_Vayne19_AbilityIcon"),
+    ("ability", ["T_Malzahar19_SpellIconNew"], "T_Malzahar19_SpellIconNew"),
+    ("ability", ["T_Ahri19_Ability"], "T_Ahri19_Ability"),
+    ("ability", ["T_Braum19_Spellnew"], "T_Braum19_Spellnew"),
+    ("ability", ["T_Yorick19_R"], "T_Yorick19_R"),
+    ("ability", ["T_Olaf19Icon_new"], "T_Olaf19Icon_new"),
+    ("ability", ["T_AugmentIcon_olafaugment_silver", "T_Drum19_IconTrait", "T_Sett19_Icon"], None),
+    ("icon", ["T_19_AkaliTrueDamage_PC1"], "T_19_AkaliTrueDamage_PC1"),
+    ("icon", ["T_Set19_Samira_ChampUnlock_adj_512x256", "T_Set19_Samira_PC_adj_256x152"],
+     "T_Set19_Samira_PC_adj_256x152"),
+    ("icon", ["T_19_Vayne_Mobile", "T_Set19_Vayne_Photoshop5"], "T_Set19_Vayne_Photoshop5"),
+    ("squareIcon", ["T_19_Sona_Base_TeamPlannerSplash", "T_Sona19_Base_TeamPlannerPortait"],
+     "T_Sona19_Base_TeamPlannerPortait"),
+    ("squareIcon", ["T_Set19_Vayne_PORTRAIT_128x128", "T_19_Vayne_TeamPlanner_Portrait"],
+     "T_19_Vayne_TeamPlanner_Portrait"),
+    ("tileIcon", ["T_Set19_Sona_HeartsteelMOBILE_512x512__1_"], "T_Set19_Sona_HeartsteelMOBILE_512x512__1_"),
+])
+def test_champion_icons_by_texture_name(field, names, expected):
+    asset = TftAsset("TFT/Plugins/GameFeatures/Set_19/Content/Champions/X/DA_X19.uasset",
+                     build_zen(["DA_X19", "Identifier.Champion.X", *(f"/Set_19/Champions/X/{n}" for n in names)]))
+    champion = build_champion(asset, {})
+    icon = champion["ability"]["icon"] if field == "ability" else champion[field]
+    assert icon == (expected and f"tft/plugins/gamefeatures/set_19/content/champions/x/{expected.lower()}.png")

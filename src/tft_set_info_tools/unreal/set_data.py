@@ -95,6 +95,21 @@ def _short_identifier(asset: TftAsset) -> str:
     return asset.identifier.rsplit(".", 1)[1] if asset.identifier else asset.api_name
 
 
+def _names(*patterns: str) -> tuple[re.Pattern[str], ...]:
+    return tuple(re.compile(p, re.IGNORECASE) for p in patterns)
+
+
+# Texture names for each of a champion's icons, the usual one first. The rest
+# are names Set 19's artists also used, e.g. T_Braum19_Spellnew, T_Yorick19_R,
+# T_Olaf19Icon_new, T_Set19_Samira_PC_adj_256x152, T_Set19_Vayne_Photoshop5 and
+# T_Sona19_Base_TeamPlannerPortait.
+ABILITY_ICON = _names(r"SpellIcon$", r"(Spell|Ability)Icon", r"(Ability|Spell(new)?)$", r"_[QWER]$",
+                      r"^T_[A-Za-z]+\d+Icon(_new)?$")
+PORTRAIT = _names(r"_PC$", r"_PC[\d_]", r"_Photoshop\d*$")
+SQUARE_PORTRAIT = _names(r"_TeamPlanner_Portrait$", r"Portr?ait(_|$)")
+TILE = _names(r"_Mobile$", r"Mobile_")
+
+
 def build_champion(asset: TftAsset, traits_by_package: dict[str, dict[str, Any]]) -> dict[str, Any]:
     texts = asset.texts
     name = texts[0] if texts else None
@@ -113,19 +128,19 @@ def build_champion(asset: TftAsset, traits_by_package: dict[str, dict[str, Any]]
     return {
         "ability": {
             "desc": desc,
-            "icon": asset.texture("SpellIcon"),
+            "icon": asset.texture(ABILITY_ICON),
             "name": ability_name,
             "variables": [],
         },
         "apiName": asset.api_name,
         "characterName": _short_identifier(asset),
         "cost": next((COSTS[n] for n in asset.names if n in COSTS), None),
-        "icon": asset.texture("_PC"),
+        "icon": asset.texture(PORTRAIT),
         "name": name,
         "role": next((n for n in asset.names if n.startswith("DA_Role_")), None),
-        "squareIcon": asset.texture("_TeamPlanner_Portrait"),
+        "squareIcon": asset.texture(SQUARE_PORTRAIT),
         "stats": stats,
-        "tileIcon": asset.texture("_Mobile"),
+        "tileIcon": asset.texture(TILE),
         "traits": [traits_by_package[p]["name"] for p in asset.imports if p in traits_by_package],
     }
 
