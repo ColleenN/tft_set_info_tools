@@ -26,23 +26,6 @@ REFERENCE_TYPES = {"Champion": "unit", "Item": "item", "Trait": "trait"}
 TOOLTIP_ROW = re.compile(r'<TFT\w+\b[^>]*?\b(?:row|fallbackRow)="([^"]+)"', re.IGNORECASE)
 
 
-def _is_curve_table(package: str) -> bool:
-    return package.startswith("/") and package.rsplit("/", 1)[1].lower().startswith("ct_")
-
-
-def table_packages(asset: TftAsset) -> list[str]:
-    """The curve tables an asset uses, lowercased.
-
-    An asset can also import a sibling's table, with the same rows at other values, so imports only
-    count when the asset names no table itself.
-    """
-    for packages in (asset.names, asset.imports):
-        tables = sorted({p.lower() for p in packages if _is_curve_table(p)})
-        if tables:
-            return tables
-    return []
-
-
 def _named_rows(asset: TftAsset) -> set[str]:
     rows = {name.lower() for name in asset.names}
     for text in asset.texts:
@@ -58,9 +41,8 @@ def effect_value(keys: Keys) -> float | dict[str, float]:
 
 def augment_effects(files: ExtractedFiles, assets: list[TftAsset]) -> dict[str, dict[str, Any]]:
     """{augment api name: {row: value}} for augments with a curve table."""
-    # References don't always match the folders' case.
     paths = {package_path(p).lower(): p for p in files.find("*/CT_*.uasset")}
-    tables_by_asset = {a: [t for t in table_packages(a) if t in paths] for a in assets if a.kind == "Augment"}
+    tables_by_asset = {a: [t for t in a.curve_tables() if t in paths] for a in assets if a.kind == "Augment"}
     uses = collections.Counter(t for tables in tables_by_asset.values() for t in tables)
     rows_by_table: dict[str, dict[str, Keys]] = {}
     for table in uses:

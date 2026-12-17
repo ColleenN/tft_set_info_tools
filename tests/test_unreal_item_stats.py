@@ -68,6 +68,17 @@ def test_item_stats_finds_a_table_whose_reference_case_differs(tmp_path):
     assert stats(tmp_path) == {"DA_Bodyguard19_Emblem": {"armor": 30}}
 
 
+def test_item_stats_reads_the_override_of_a_table(tmp_path):
+    folder, package = f"{ITEMS}/Deathblade", "/Item_Shared/Item/Deathblade"
+    write(tmp_path, f"{folder}/CT_Deathblade.uasset", curve_table({"AD": [(1, 0.55)], "Amp": [(1, 0.1)]}))
+    write(tmp_path, f"{folder}/AppliedOverrideAssets/CT_Deathblade.uasset", curve_table({"AD": [(1, 0.6)]}))
+    write(tmp_path, f"{folder}/DA_Deathblade.uasset", build_zen(
+        ["DA_Deathblade", "Identifier.Item.Deathblade", f"{package}/AppliedOverrideAssets/CT_Deathblade",
+         f"{package}/CT_Deathblade"],
+        body=text_property(f"{1:032X}", '<TFTCurveTable row="AD" icon="icon.AD" format="percent" type="stat"/>')))
+    assert stats(tmp_path) == {"DA_Deathblade": {"ad": 0.6}}
+
+
 def test_item_stats_skips_items_without_a_stat_block_and_augments(tmp_path):
     item(tmp_path, f"{ITEMS}/Plain", "DA_Plain", ["Plain", "Does a thing."], {"Damage": [(1, 5)]})
     item(tmp_path, f"{SET}/Augments/Bulk", "DA_Bulk", ["Bulk", VOID_STAFF],
