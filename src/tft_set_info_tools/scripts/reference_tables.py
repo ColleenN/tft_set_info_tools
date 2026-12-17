@@ -105,6 +105,7 @@ def _augments(set_data: TFTSetData) -> list[dict]:
             "item_api_name": augment.api_name,
             "desc": augment.desc,
             "effects": augment.effects,
+            "icon": augment.icon,
         }
         for augment in set_data.get_normalized_augments()
     ]
@@ -115,6 +116,26 @@ def _augment_tiers(set_data: TFTSetData) -> list[dict]:
         {"item_api_name": augment.api_name, "tier": tier.name}
         for augment in set_data.get_normalized_augments()
         for tier in augment.tiers
+    ]
+
+
+def _augment_tags(set_data: TFTSetData) -> list[dict]:
+    return [
+        {"item_api_name": augment.api_name, "tag": tag.tag, "tag_type": tag.type, "tag_value": tag.value}
+        for augment in set_data.get_normalized_augments()
+        for tag in augment.tags
+    ]
+
+
+def _augment_references(set_data: TFTSetData) -> list[dict]:
+    return [
+        {
+            "item_api_name": augment.api_name,
+            "reference_type": reference.type,
+            "reference_api_name": reference.api_name,
+        }
+        for augment in set_data.get_normalized_augments()
+        for reference in augment.references
     ]
 
 
@@ -198,12 +219,21 @@ REFERENCE_TABLES: dict[str, ReferenceTable] = {
             "item_api_name": "STRING",
             "desc": "STRING",
             "effects": "JSON",
+            "icon": "STRING",
         },
         _augments,
     ),
     "augment_tiers": ReferenceTable(
         {"item_api_name": "STRING", "tier": "STRING"},
         _augment_tiers,
+    ),
+    "augment_tags": ReferenceTable(
+        {"item_api_name": "STRING", "tag": "STRING", "tag_type": "STRING", "tag_value": "STRING"},
+        _augment_tags,
+    ),
+    "augment_references": ReferenceTable(
+        {"item_api_name": "STRING", "reference_type": "STRING", "reference_api_name": "STRING"},
+        _augment_references,
     ),
     "units": ReferenceTable(
         {

@@ -30,6 +30,32 @@ class TraitTier:
 
 
 @dataclass(frozen=True)
+class AugmentTag:
+    """One of an augment's client gameplay tags, split into a type and a value.
+
+    `Augment.RoundVariant.Early` is type `RoundVariant`, value `Early`; `Item.Equippable.Item.Emblem` is
+    type `Item`, value `Equippable.Item.Emblem`. A bare tag (`Augment.ExcludeFromCatalog`) has no value.
+    """
+
+    tag: str
+    type: str
+    value: str | None
+
+    @classmethod
+    def parse(cls, tag: str) -> AugmentTag:
+        type_, _, value = tag.removeprefix("Augment.").partition(".")
+        return cls(tag, type_, value or None)
+
+
+@dataclass(frozen=True)
+class AugmentReference:
+    """A unit, item or trait an augment's client asset names."""
+
+    type: str
+    api_name: str
+
+
+@dataclass(frozen=True)
 class Augment:
     """One augment, normalized to the fields common across every source."""
 
@@ -38,6 +64,11 @@ class Augment:
     tiers: tuple[AugmentTier, ...]
     desc: str | None
     effects: dict
+    icon: str | None = None
+    tags: tuple[AugmentTag, ...] = ()
+    """Client tags other than its tiers; empty when the source doesn't give them."""
+    references: tuple[AugmentReference, ...] = ()
+    """Empty when the source doesn't give them."""
 
     @property
     def tier(self) -> AugmentTier | None:
