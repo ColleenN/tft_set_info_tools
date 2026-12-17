@@ -177,3 +177,10 @@ def test_augments_get_their_curve_table_effects(client, tmp_path):
         ["DA_CyberneticBulk", "Identifier.Augment.CyberneticBulk", "Augment.Tier.Silver", "/Set_19/Augments/CT_Bulk"],
         body=texts(10, 11)))
     assert converted_items(client, tmp_path)["DA_CyberneticBulk"]["effects"] == {"Health": 200}
+
+
+def test_augments_keep_their_client_tags(client, tmp_path):
+    items = converted_items(client, tmp_path)
+    assert items["DA_CyberneticBulk"]["clientTags"] == ["Augment.Tier.Silver"]
+    assert items["DA_CyberneticBulk"]["references"] == []
+    assert "clientTags" not in items["DA_Deathblade"]
