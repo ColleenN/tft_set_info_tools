@@ -60,7 +60,7 @@ Subcommands:
   - Whichever way tags are translated, items with the client tag `Item.Equippable.Item.Tacticians` get CDragon's Tactician item code (`{d304f83b}`), and items with `Item.Equippable.Item.ThiefsGloves` get its Thief's Gloves code (`{218b53a5}`). Augments and consumables don't, since on them these tags name the items they grant or act on. A set mechanic's item (an `Item.Equippable.Item.Set<N>.*` client tag, like Set 19's Bard's Horn) that would otherwise not count as equippable gets `SetMechanicItem`, which the loader keeps as an equippable item with no item type.
   - `--raw`: also write the export before those fixes, to pass as `--previous-raw` next time.
 
-  The capture fills in names, descriptions, costs, roles, traits, stats, icons, item tags and recipes, plus curve-table values: attack damage by star level, ability variables and trait breakpoint variables. Each champion gets `shopUnit` from the champions table. Trait breakpoints get CDragon's styles, and a trait with none gets a single breakpoint at one unit.
+  The capture fills in names, descriptions, costs, roles, traits, stats, icons, item tags and recipes, plus curve-table values: attack damage by star level, ability variables, trait breakpoint variables and augment effects (`effects`, by row name; a row that varies along its curve is an object of its values by x). An augment sharing its curve table with other augments gets only the rows its asset or tooltip names. Each champion gets `shopUnit` from the champions table. Trait breakpoints get CDragon's styles, and a trait with none gets a single breakpoint at one unit.
 
 `list` and `extract` also take:
 - `-p` / `--pattern`: only files whose path matches this shell-style pattern. Repeatable.
