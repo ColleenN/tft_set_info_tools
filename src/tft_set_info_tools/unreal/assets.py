@@ -190,10 +190,13 @@ class TftAsset:
         """Texture packages the asset names. A few are named `t_` rather than `T_`."""
         return [n for n in self.names if n.startswith("/") and "/t_" in n.lower()]
 
-    def texture(self, suffix: str) -> str | None:
-        for t in self.textures():
-            if t.lower().endswith(suffix.lower()):
-                return icon_path(t)
+    def texture(self, names: tuple[re.Pattern[str], ...]) -> str | None:
+        """The icon path of the first texture whose file name matches, trying the patterns in order."""
+        textures = self.textures()
+        for pattern in names:
+            for t in textures:
+                if pattern.search(t.rsplit("/", 1)[1]):
+                    return icon_path(t)
         return None
 
 
