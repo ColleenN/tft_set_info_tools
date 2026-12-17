@@ -93,6 +93,17 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help=f"Folder in the capture bucket. Default: ${CAPTURE_FOLDER_ENV_VAR}, else {DEFAULT_CAPTURE_FOLDER}.",
     )
 
+    icons = commands.add_parser(
+        "icons",
+        help="Save the icons of a build that's already archived, without downloading it again. They become the "
+             "channel's current icons, so use its newest build.",
+    )
+    icons.add_argument("--revision", required=True, help="The build's revision, e.g. 6161465.")
+    icons.add_argument("--channel", default="live", help="The channel it was archived under. Default: live.")
+    icons.add_argument("--bucket", help=f"Bucket the build is archived in. Default: ${BUCKET_ENV_VAR}.")
+    icons.add_argument("--icon-folder", help=f"Folder in the capture's bucket. Default: ${ICON_FOLDER_ENV_VAR}.")
+    icons.add_argument("--work-dir", help=f"Where to put the textures. Default: ${WORK_DIR_ENV_VAR}, else /tmp.")
+
 
 def read_source(source: str) -> bytes:
     if source.startswith(("https://", "http://")):
@@ -203,6 +214,26 @@ def reconvert_build(args: argparse.Namespace) -> None:
     print(json.dumps({"capture": f"gs://{capture.bucket}/{name}"}))
 
 
+def save_icons(args: argparse.Namespace) -> None:
+    from dataclasses import asdict
+
+    from tft_set_info_tools.riotcdn.archived_icons import save_archived_icons
+
+    bucket = args.bucket or os.environ.get(BUCKET_ENV_VAR)
+    icon_folder = args.icon_folder or os.environ.get(ICON_FOLDER_ENV_VAR)
+    missing = [f"--{name} or ${env}" for name, value, env in
+               [("bucket", bucket, BUCKET_ENV_VAR), ("icon-folder", icon_folder, ICON_FOLDER_ENV_VAR)] if not value]
+    if missing:
+        raise ValueError(f"missing {', '.join(missing)}")
+
+    from google.cloud import storage
+
+    with storage.Client() as client:
+        result = save_archived_icons(client, bucket, args.channel, args.revision, icon_folder,
+                                     work_dir=args.work_dir or os.environ.get(WORK_DIR_ENV_VAR))
+    print(json.dumps(asdict(result)))
+
+
 def run(args: argparse.Namespace) -> None:
     if args.riotcdn_command == "list":
         list_files(args)
@@ -212,3 +243,5 @@ def run(args: argparse.Namespace) -> None:
         archive_build(args)
     elif args.riotcdn_command == "reconvert":
         reconvert_build(args)
+    elif args.riotcdn_command == "icons":
+        save_icons(args)

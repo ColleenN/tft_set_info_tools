@@ -35,6 +35,8 @@ class ArchivedBuild:
     set_number: int
     changes: dict | None
     """The build's changes.json, if the archive compared it."""
+    capture: str | None = None
+    """The gs:// path of the capture the archive made, if it made one."""
 
 
 class ReconvertError(Exception):
@@ -54,7 +56,7 @@ def find_archived_build(bucket, channel: str, revision: str) -> ArchivedBuild:
     release = Release(**{key: record.get(key) for key in Release.__dataclass_fields__})
     changes_blob = bucket.get_blob(f"{release.prefix}/{CHANGES}")
     changes = json.loads(changes_blob.download_as_bytes()) if changes_blob is not None else None
-    return ArchivedBuild(release, record["set_number"], changes)
+    return ArchivedBuild(release, record["set_number"], changes, record.get("capture"))
 
 
 def _relative(name: str, prefix: str) -> str:
@@ -64,6 +66,12 @@ def _relative(name: str, prefix: str) -> str:
 def download_extract(bucket, prefix: str, folder: str, workers: int = 16) -> int:
     """Download the build's extracted files into folder, leaving out the archive's own records."""
     blobs = [blob for blob in bucket.list_blobs(prefix=f"{prefix}/") if _relative(blob.name, prefix) not in _BOOKKEEPING]
+    download_files(blobs, prefix, folder, workers)
+    return len(blobs)
+
+
+def download_files(blobs: list, prefix: str, folder: str, workers: int = 16) -> None:
+    """Download an archived build's blobs into folder, at their paths under the build's prefix."""
 
     def download(blob) -> None:
         path = os.path.join(folder, *_relative(blob.name, prefix).split("/"))
@@ -73,7 +81,6 @@ def download_extract(bucket, prefix: str, folder: str, workers: int = 16) -> int
 
     with ThreadPoolExecutor(workers) as pool:
         list(pool.map(download, blobs))
-    return len(blobs)
 
 
 def reconvert(storage_client, bucket_name: str, channel: str, revision: str, capture: CaptureDestination,
