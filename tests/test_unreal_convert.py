@@ -184,3 +184,10 @@ def test_augments_keep_their_client_tags(client, tmp_path):
     assert items["DA_CyberneticBulk"]["clientTags"] == ["Augment.Tier.Silver"]
     assert items["DA_CyberneticBulk"]["references"] == []
     assert "clientTags" not in items["DA_Deathblade"]
+
+
+def test_items_get_their_curve_table_effects(client, tmp_path):
+    names = ["DA_Plain", "Identifier.Item.Plain", "Item.Equippable.Item.Artifact", "/Item_Shared/Item/Plain/CT_Plain"]
+    write(client, f"{ITEMS}/Plain/CT_Plain.uasset", curve_table({"Burn": [(1, 1)]}))
+    write(client, f"{ITEMS}/Plain/DA_Plain.uasset", build_zen(names, body=texts(7, 8)))
+    assert converted_items(client, tmp_path)["DA_Plain"]["effects"] == {"Burn": 1}
