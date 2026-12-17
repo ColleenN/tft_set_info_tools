@@ -20,6 +20,7 @@ from tft_set_info_tools.unreal.zen import ZenPackage
 
 logger = logging.getLogger(__name__)
 
+OVERRIDE_FOLDER = "/appliedoverrideassets/"
 KINDS = ("Champion", "Trait", "Item", "Augment")
 
 # A stat stored as an FString name, then an index, two equal negative ints and a float value.
@@ -189,6 +190,20 @@ class TftAsset:
     def textures(self) -> list[str]:
         """Texture packages the asset names. A few are named `t_` rather than `T_`."""
         return [n for n in self.names if n.startswith("/") and "/t_" in n.lower()]
+
+    def curve_tables(self) -> list[str]:
+        """The packages of the curve tables the asset uses, lowercased.
+
+        References don't always match the folders' case. An asset can also import a sibling's table,
+        with the same rows at other values, so imports only count when the asset names no table
+        itself. A table in an `AppliedOverrideAssets` folder replaces the one of the same name above it.
+        """
+        for packages in (self.names, self.imports):
+            tables = {p.lower() for p in packages
+                      if p.startswith("/") and p.rsplit("/", 1)[1].lower().startswith("ct_")}
+            if tables:
+                return sorted(tables - {t.replace(OVERRIDE_FOLDER, "/") for t in tables if OVERRIDE_FOLDER in t})
+        return []
 
     def texture(self, names: tuple[re.Pattern[str], ...]) -> str | None:
         """The icon path of the first texture whose file name matches, trying the patterns in order."""

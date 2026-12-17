@@ -68,8 +68,8 @@ def stat_value(keys: Keys, number_format: str | None) -> float:
 
 def _curve_rows(asset: TftAsset, files: ExtractedFiles, tables: dict[str, str]) -> dict[str, Keys]:
     rows: dict[str, Keys] = {}
-    for name in asset.names:
-        path = tables.get(name.lower()) if name.startswith("/") and "/ct_" in name.lower() else None
+    for table in asset.curve_tables():
+        path = tables.get(table)
         if path is None:
             continue
         try:
@@ -81,7 +81,6 @@ def _curve_rows(asset: TftAsset, files: ExtractedFiles, tables: dict[str, str]) 
 
 def item_stats(files: ExtractedFiles, assets: list[TftAsset]) -> dict[str, dict[str, float]]:
     """{item api name: {stat: value}} for items whose tooltip has a stat block."""
-    # References don't always match the folders' case.
     tables = {package_path(p).lower(): p for p in files.find("*/CT_*.uasset")}
     stats: dict[str, dict[str, float]] = {}
     for asset in assets:
