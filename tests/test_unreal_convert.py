@@ -4,7 +4,7 @@ import json
 import pytest
 import time_machine
 
-from tests.unreal_builders import build_zen
+from tests.unreal_builders import build_zen, curve_table
 from tests.unreal_client import ITEMS, SET, build_client, texts, write
 from tft_set_info_tools.scripts.cli import main
 from tft_set_info_tools.unreal.upload import ConversionError, cdragon_version, convert, trait_styles
@@ -169,3 +169,11 @@ def test_an_emblem_grants_its_trait_by_api_name(client, tmp_path):
     assert items["DA_Ranger_Emblem"]["tags"] == ["{ebcd1bac}"]
     assert items["DA_Ranger_Emblem"]["incompatibleTraits"] == ["DA_Ranger"]
     assert items["DA_RangerBow"]["incompatibleTraits"] == []
+
+
+def test_augments_get_their_curve_table_effects(client, tmp_path):
+    write(client, f"{SET}/Augments/CT_Bulk.uasset", curve_table({"Health": [(1, 200)]}))
+    write(client, f"{SET}/Augments/DA_CyberneticBulk.uasset", build_zen(
+        ["DA_CyberneticBulk", "Identifier.Augment.CyberneticBulk", "Augment.Tier.Silver", "/Set_19/Augments/CT_Bulk"],
+        body=texts(10, 11)))
+    assert converted_items(client, tmp_path)["DA_CyberneticBulk"]["effects"] == {"Health": 200}

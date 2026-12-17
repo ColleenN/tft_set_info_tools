@@ -110,9 +110,11 @@ def _trait_changes(api_name: str, old: dict[str, Any], new: dict[str, Any]) -> I
                            f"tier {tier}.")
 
 
-def _item_changes(kind: str, api_name: str, old: dict[str, Any], new: dict[str, Any]) -> Iterator[Change]:
+def _item_changes(kind: str, api_name: str, old: dict[str, Any], new: dict[str, Any],
+                  effects: bool = True) -> Iterator[Change]:
     name = new.get("name")
-    yield from _fields(kind, api_name, name, old.get("effects") or {}, new.get("effects") or {}, "effects.")
+    if effects:
+        yield from _fields(kind, api_name, name, old.get("effects") or {}, new.get("effects") or {}, "effects.")
     old_recipe, new_recipe = sorted(old.get("composition") or []), sorted(new.get("composition") or [])
     if old_recipe != new_recipe:
         yield Change(kind, api_name, name, "recipe", old_recipe, new_recipe)
@@ -128,7 +130,11 @@ def _keyed(kind: str, old: dict[str, dict[str, Any]], new: dict[str, dict[str, A
 
 
 def diff_set_data(old: dict[str, Any], new: dict[str, Any], set_number: int) -> list[Change]:
-    """Every change to set_number's units, traits, items and augments from old to new."""
+    """Every change to set_number's units, traits, items and augments from old to new.
+
+    Augment effects are only compared when both captures have some. Client captures converted before
+    the converter read augments' curve tables have none, and filling them in isn't a game change.
+    """
     old_set, new_set = _set_entry(old, set_number), _set_entry(new, set_number)
     changes = [
         *_keyed("unit", _by_api(old_set.get("champions")), _by_api(new_set.get("champions")), _unit_changes),
@@ -136,11 +142,14 @@ def diff_set_data(old: dict[str, Any], new: dict[str, Any], set_number: int) -> 
     ]
     augments = set(old_set.get("augments") or []) | set(new_set.get("augments") or [])
     old_items, new_items = _by_api(old.get("items")), _by_api(new.get("items"))
-    for kind, wanted in (("item", lambda a: a not in augments), ("augment", lambda a: a in augments)):
+    augment_effects = all(any(items[a].get("effects") for a in augments & items.keys())
+                          for items in (old_items, new_items))
+    for kind, wanted, effects in (("item", lambda a: a not in augments, True),
+                                  ("augment", lambda a: a in augments, augment_effects)):
         changes.extend(_keyed(
             kind,
             {k: v for k, v in old_items.items() if wanted(k)},
             {k: v for k, v in new_items.items() if wanted(k)},
-            lambda api_name, a, b, kind=kind: _item_changes(kind, api_name, a, b),
+            lambda api_name, a, b, kind=kind, effects=effects: _item_changes(kind, api_name, a, b, effects),
         ))
     return changes

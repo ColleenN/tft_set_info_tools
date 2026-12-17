@@ -81,6 +81,25 @@ def test_items_and_augments_are_told_apart():
     ]
 
 
+@pytest.mark.parametrize("without", ["old", "new"])
+def test_augment_effects_missing_from_a_whole_capture_are_not_a_change(without):
+    captures = {"old": capture(), "new": capture()}
+    captures["new"]["items"][1]["effects"]["AD"] = 50.0
+    captures[without]["items"][2]["effects"] = {}
+    changes = diff_set_data(captures["old"], captures["new"], 19)
+    assert [(c.kind, c.field) for c in changes] == [("item", "effects.AD")]
+
+
+def test_one_augment_gaining_effects_is_a_change():
+    old, new = capture(), capture()
+    for data in (old, new):
+        data["items"].append({"apiName": "TFT19_Augment_Gold", "name": "Gold", "effects": {}, "composition": []})
+        data["setData"][0]["augments"].append("TFT19_Augment_Gold")
+    new["items"][3]["effects"] = {"NumGold": 20}
+    (change,) = diff_set_data(old, new, 19)
+    assert (change.api_name, change.field, change.new) == ("TFT19_Augment_Gold", "effects.NumGold", 20)
+
+
 def test_recipe_changes():
     new = capture()
     new["items"][1]["composition"] = ["TFT_Item_BFSword", "TFT_Item_Pickaxe"]
